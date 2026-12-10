@@ -1,0 +1,8 @@
+{
+  "name": "yonlink-ticket",
+  "version": "1.0.0",
+  "description": "永联工单系统 Yonlink-Ticket",
+  "private": true,
+  "scripts": { "test": "node tests/run.js all", "start": "python3 -m http.server 8080" },
+  "devDependencies": { "playwright": "^1.49.0" }
+}

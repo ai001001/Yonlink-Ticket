@@ -131,3 +131,5 @@ U.checkPwd = (pwd, email) => {
   if (name.length >= 3 && pwd.toLowerCase().includes(name)) return '密码不能包含账号名';
   return '';
 };
+U.ymd = d => { d = new Date(d); return `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}-${U.pad(d.getDate())}`; };
+U.dtLocal = ts => { const d = new Date(ts); return `${U.ymd(d)}T${U.pad(d.getHours())}:${U.pad(d.getMinutes())}`; };

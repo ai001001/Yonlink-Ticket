@@ -114,6 +114,7 @@ V.dashboard = (el) => {
     <div class="card kpi"><div class="label">今日新建 / 今日解决</div><div class="value">${todayNew} <span class="muted" style="font-size:18px">/ ${todaySolved}</span></div><div class="sub">全部渠道</div></div>
     <a class="card kpi" href="#/tickets?view=breach" style="color:inherit;text-decoration:none"><div class="label">SLA 已超时 / 满意度</div><div class="value"><span style="color:var(--orange)">${breach}</span> <span class="muted" style="font-size:18px">/ ${csat}%</span></div><div class="sub">未解决中超时数 · 好评率</div></a>
   </div>
+  ${window.ITSM ? ITSM.dashCards(me) : ''}
   <div class="grid g2 mb16">
     <div class="card"><div class="card-h"><h3>近 7 天工单趋势</h3><span class="muted small" style="margin-left:auto">■ 新建 <span style="color:var(--green)">■ 解决</span></span></div>
       <div class="card-b"><div class="bars">${days.map(d => `<div class="bar"><b>${d.c}</b><div style="display:flex;gap:3px;align-items:flex-end;height:120px;width:100%;justify-content:center"><i style="height:${d.c / max * 100}%"></i><i style="height:${d.s / max * 100}%;background:var(--green)"></i></div><span>${d.label}</span></div>`).join('')}</div></div></div>
@@ -272,7 +273,7 @@ V.ticket = (el, q, id) => {
         ${msgs.map(m => {
           if (m.authorType === 'system') return `<div class="msg system"><div class="body"><div class="text">⚙ ${U.esc(m.body)} · ${U.fmt(m.createdAt)}</div></div></div>`;
           const name = m.authorType === 'agent' ? (Store.agent(m.authorId) || {}).name : (Store.customer(m.authorId) || {}).name;
-          return `<div class="msg ${m.internal ? 'internal' : ''}">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> ${m.authorType === 'agent' ? '<span class="tag">工程师</span>' : '<span class="tag">员工</span>'} ${m.internal ? '<span class="tag" style="background:#fff3d6;color:#a86a00">内部备注</span>' : ''} · ${U.fmt(m.createdAt)}</div><div class="text">${U.esc(m.body)}</div></div></div>`;
+          return `<div class="msg ${m.internal ? 'internal' : ''}">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> ${m.authorType === 'agent' ? '<span class="tag">工程师</span>' : '<span class="tag">员工</span>'} ${m.internal ? '<span class="tag note-tag">内部备注</span>' : ''} · ${U.fmt(m.createdAt)}</div><div class="text">${U.esc(m.body)}</div></div></div>`;
         }).join('')}
       </div>
       ${t.rating ? `<div class="card-b" style="border-top:1px solid var(--border)"><b>员工评价：</b><span class="stars">${'★'.repeat(t.rating.score)}${'☆'.repeat(5 - t.rating.score)}</span> ${U.esc(t.rating.comment || '')}</div>` : ''}
@@ -299,6 +300,7 @@ V.ticket = (el, q, id) => {
           <div class="flex mt8"><input id="tag-input" list="tag-list" placeholder="添加标签" style="flex:1"><datalist id="tag-list">${db.tagPool.map(x => `<option value="${U.esc(x)}">`).join('')}</datalist><button class="btn sm" id="tag-add">添加</button></div></div>
         ${window.SLA ? `<div class="form-row"><label>SLA 时效</label>${SLA.detail(t)}</div>` : ''}
       </div></div>
+      ${window.ITSM ? ITSM.ticketPanel(t) : ''}
       <div class="card mb16"><div class="card-h"><h3>员工信息</h3><a href="#/customers/${c.id}" style="margin-left:auto" class="small">详情</a></div><div class="card-b">
         <div class="flex mb8">${U.avatar(c.name)}<div><b>${U.esc(c.name)}</b> <span class="tag">${U.esc(c.level)}</span><div class="small muted">${U.esc(c.dept)}</div></div></div>
         <div class="small">📧 ${U.esc(c.email)}</div><div class="small">📱 ${U.esc(c.phone)}</div>
@@ -332,6 +334,7 @@ V.ticket = (el, q, id) => {
   const ms = el.querySelector('#macro-sel');
   if (ms) ms.onchange = () => { const m = db.macros.find(x => x.id === ms.value); if (!m) return; const body = Automation.applyMacro(t, m, null); const st = (m.actions || []).find(a => a.type === 'set_status'); rerender(); el.querySelector('#reply-body').value = body; if (st) el.querySelector('#reply-status').value = st.value; App.refreshNav(); };
   const kbi = el.querySelector('#btn-kb-insert'); if (kbi) kbi.onclick = () => KB.pick(a => { const ta = el.querySelector('#reply-body'); ta.value += (ta.value ? '\n\n' : '') + `参考文章《${a.title}》：${location.origin}${location.pathname}#/portal/kb/${a.id}`; });
+  if (window.ITSM) ITSM.bindTicketPanel(el, t, rerender);
   const tl = el.querySelector('#timeline'); tl.lastElementChild && tl.lastElementChild.scrollIntoView({ block: 'nearest' });
 };
 

@@ -7,6 +7,11 @@ const App = (() => {
     { path: 'customers', label: '员工', ico: '☺' },
     { path: 'kb', label: '知识库', ico: '❏', need: 'kb' },
     { path: 'reports', label: '数据报表', ico: '▥', need: 'reports' },
+    { group: 'ITSM 流程', need: 'changes' },
+    { path: 'changes', label: '变更管理', ico: '⇄', need: 'changes', badge: () => window.ITSM ? ITSM.myApprovals().length : 0 },
+    { path: 'problems', label: '问题管理', ico: '⚑', need: 'problems' },
+    { path: 'assets', label: '资产 CMDB', ico: '▣', need: 'assets' },
+    { path: 'oncall', label: '值班排班', ico: '☎', need: 'oncall' },
     { group: '管理', need: 'settings' },
     { path: 'team', label: '团队管理', ico: '♟' },
     { path: 'settings/sla', label: 'SLA 策略', ico: '⏱', need: 'settings', roles: ['admin', 'supervisor'] },
@@ -28,10 +33,10 @@ const App = (() => {
     if (app.querySelector('.layout')) return;
     const unread = Store.db.notifications.filter(n => n.agentId === me.id && !n.read).length;
     app.innerHTML = `<div class="layout">
-      <aside class="sidebar"><div class="brand"><div class="logo">Y</div><div>永联工单<small>Yonlink-Ticket</small></div></div><nav class="nav" id="nav"></nav>
+      <div class="nav-mask" id="nav-mask"></div><aside class="sidebar"><div class="brand"><div class="logo">Y</div><div>永联工单<small>Yonlink-Ticket</small></div></div><nav class="nav" id="nav"></nav>
         <div class="small" style="padding:12px 20px;color:#7d8bad">v1.0 · 演示版</div></aside>
       <div class="main">
-        <header class="topbar">
+        <header class="topbar"><button class="nav-toggle" id="nav-toggle" aria-label="菜单">☰</button>
           <form class="search" id="global-search"><input name="q" placeholder="搜索工单编号、标题、员工…" id="global-q"></form>
           <div class="spacer"></div>
           ${typeof V.portal === 'function' ? '<a class="btn sm" href="#/portal" target="_blank">员工门户 ↗</a>' : ''}
@@ -40,6 +45,10 @@ const App = (() => {
         </header>
         <main class="content" id="content"></main>
       </div></div>`;
+    const lay = app.querySelector('.layout');
+    document.getElementById('nav-toggle').onclick = e => { e.stopPropagation(); lay.classList.toggle('nav-open'); };
+    document.getElementById('nav-mask').onclick = () => lay.classList.remove('nav-open');
+    document.getElementById('nav').addEventListener('click', e => { if (e.target.closest('a')) lay.classList.remove('nav-open'); });
     document.getElementById('global-search').onsubmit = e => {
       e.preventDefault(); const v = e.target.q.value.trim();
       if (/^#?\d{5,}$/.test(v) && Store.ticket(v.replace('#', ''))) location.hash = '#/tickets/' + v.replace('#', '');
@@ -48,9 +57,10 @@ const App = (() => {
     document.getElementById('user-chip').onclick = e => {
       e.stopPropagation(); closeDrop();
       const d = document.createElement('div'); d.className = 'dropdown'; d.id = 'dropdown';
-      d.innerHTML = Object.entries(Store.AGENT_STATUS).map(([k, v]) => `<a data-st="${k}"><span class="status-dot" style="background:${v[1]}"></span> 设为${v[0]}</a>`).join('') + '<a id="btn-chpwd" style="border-top:1px solid var(--border)">修改密码</a><a id="btn-logout">退出登录</a>';
+      d.innerHTML = Object.entries(Store.AGENT_STATUS).map(([k, v]) => `<a data-st="${k}"><span class="status-dot" style="background:${v[1]}"></span> 设为${v[0]}</a>`).join('') + `<a id="btn-theme" style="border-top:1px solid var(--border)">${document.documentElement.dataset.theme === 'dark' ? '☀ 浅色模式' : '☾ 深色模式'}</a>` + '<a id="btn-chpwd">修改密码</a><a id="btn-logout">退出登录</a>';
       e.currentTarget.appendChild(d);
       d.querySelectorAll('[data-st]').forEach(a => a.onclick = ev => { ev.stopPropagation(); me.status = a.dataset.st; Store.save(); closeDrop(); rebuild(); });
+      d.querySelector('#btn-theme').onclick = ev => { ev.stopPropagation(); const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('yl-theme', t); } catch (er) {} closeDrop(); };
       d.querySelector('#btn-chpwd').onclick = ev => { ev.stopPropagation(); closeDrop(); V.changePwdModal(false); };
       d.querySelector('#btn-logout').onclick = () => { Store.logout(); location.hash = '#/login'; rebuild(); };
     };

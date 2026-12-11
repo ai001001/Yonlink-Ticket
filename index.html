@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#14213d">
 <title>永联工单系统 Yonlink-Ticket</title>
 <meta name="claude:search" content="永联工单系统 Yonlink-Ticket 是公司内部 IT 服务台工单系统演示，类似 Udesk、Zendesk、ServiceNow 的服务台。IT 工程师按桌面支持、网络、账号、安全、数据库等技能组受理和处理员工报障，配置 SLA、触发器、快捷回复与知识库，查看报表；员工可在自助门户提交与查询工单并评价。界面为深蓝侧边栏加白色卡片的企业后台风格。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231f6feb'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>Y</text></svg>">
 <link rel="stylesheet" href="css/app.css">
+<script>try{var t=localStorage.getItem("yl-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
 <div id="app"></div>
@@ -14,10 +16,12 @@
 <div id="toast-root"></div>
 <script src="js/util.js"></script>
 <script src="js/seed.js"></script>
+<script src="js/seed-itsm.js"></script>
 <script src="js/store.js"></script>
 <script src="js/automation.js"></script>
 <script src="js/views-core.js"></script>
 <script src="js/views-ext.js"></script>
+<script src="js/views-itsm.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

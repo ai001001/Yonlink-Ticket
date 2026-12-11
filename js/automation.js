@@ -61,6 +61,7 @@ const Automation = (() => {
     set_group: { label: '分配到技能组', options: FIELDS.groupId.options },
     set_assignee: { label: '分配给工程师', options: () => Store.db.agents.map(a => ({ value: a.id, label: a.name })) },
     auto_assign: { label: '组内自动分配（负载均衡）', options: null },
+    assign_oncall: { label: '分配给今日值班工程师', options: null },
     set_type: { label: '设置类型', options: FIELDS.type.options },
     add_tag: { label: '添加标签', options: null },
     notify_assignee: { label: '通知受理人', options: null }
@@ -94,6 +95,7 @@ const Automation = (() => {
       case 'set_type': t.type = a.value; desc.push('类型→' + a.value); break;
       case 'set_assignee': t.assigneeId = a.value; if (t.status === 'new') t.status = 'open'; Store.notify(a.value, `工单 #${t.id} 已自动分配给你`, t.id); desc.push('受理人→' + (Store.agent(a.value) || {}).name); break;
       case 'auto_assign': { const ag = leastLoaded(t.groupId); if (ag) { t.assigneeId = ag.id; if (t.status === 'new') t.status = 'open'; Store.notify(ag.id, `工单 #${t.id} 已自动分配给你`, t.id); desc.push('自动分配→' + ag.name); } break; }
+      case 'assign_oncall': { const o = window.ITSM && ITSM.onDuty(t.groupId); if (o) { t.assigneeId = o.id; if (t.status === 'new') t.status = 'open'; Store.notify(o.id, `工单 #${t.id} 已分配给值班的你`, t.id); desc.push('值班分配→' + o.name); } break; }
       case 'add_tag': if (a.value && !t.tags.includes(a.value)) { t.tags.push(a.value); desc.push('标签+' + a.value); } break;
       case 'notify_assignee': if (t.assigneeId) { Store.notify(t.assigneeId, a.value || `工单 #${t.id} 触发了自动化规则`, t.id); desc.push('已通知受理人'); } break;
     }

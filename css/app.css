@@ -135,7 +135,7 @@ table.tbl{width:100%;border-collapse:collapse}
 .bars .bar span{font-size:11px;color:var(--muted)}
 .bars .bar b{font-size:11px;font-weight:500}
 .hbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.hbar .lbl{width:90px;font-size:13px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .lbl{width:110px;font-size:13px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hbar .track{flex:1;background:#eef1f6;border-radius:4px;height:10px;overflow:hidden}
 .hbar .track i{display:block;height:100%;background:var(--primary);border-radius:4px}
 .hbar .num{width:40px;text-align:right;font-size:13px}
@@ -173,3 +173,4 @@ table.tbl{width:100%;border-collapse:collapse}
 .notif-list{max-height:360px;overflow:auto;width:340px}
 .notif-list .item{padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px}
 .notif-list .item.unread{background:#f5f9ff}
+.tbl td{white-space:nowrap}.tbl td .subject{max-width:340px}

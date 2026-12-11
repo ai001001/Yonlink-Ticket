@@ -33,7 +33,16 @@ function serve() {
     catch (e) { results.push([false, name, e.message]); console.log('  ✘', name, '\n     ', e.message.split('\n')[0]); await page.screenshot({ path: path.join(__dirname, 'fail-' + results.length + '.png') }); }
   };
   const assert = (c, m) => { if (!c) throw new Error(m || 'assert failed'); };
-  const ctxObj = { page, base, T, assert, errors };
+  const PWD = process.env.YL_TEST_PWD;
+  if (!PWD) { console.error('请设置环境变量 YL_TEST_PWD（测试账号初始密码）'); process.exit(2); }
+  const loginAs = async (email, pwd = PWD) => {
+    await page.goto(base + '#/login'); await page.waitForTimeout(100);
+    if (await page.$('#user-chip')) { await page.click('#user-chip'); await page.click('#btn-logout'); }
+    await page.waitForSelector('#login-form');
+    await page.fill('#login-email', email); await page.fill('#login-pwd', pwd); await page.click('#login-btn');
+    await page.waitForSelector('#kpi-mine');
+  };
+  const ctxObj = { page, base, T, assert, errors, PWD, loginAs };
 
   await page.goto(base);
   await page.evaluate(() => localStorage.clear());

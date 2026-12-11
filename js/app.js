@@ -4,7 +4,7 @@ const App = (() => {
     { group: '服务台' },
     { path: 'dashboard', label: '工作台', ico: '◉' },
     { path: 'tickets', label: '工单', ico: '▤', badge: () => Store.filterTickets({ view: 'unassigned' }).length },
-    { path: 'customers', label: '客户', ico: '☺' },
+    { path: 'customers', label: '员工', ico: '☺' },
     { path: 'kb', label: '知识库', ico: '❏', need: 'kb' },
     { path: 'reports', label: '数据报表', ico: '▥', need: 'reports' },
     { group: '管理', need: 'settings' },
@@ -32,11 +32,11 @@ const App = (() => {
         <div class="small" style="padding:12px 20px;color:#7d8bad">v1.0 · 演示版</div></aside>
       <div class="main">
         <header class="topbar">
-          <form class="search" id="global-search"><input name="q" placeholder="搜索工单编号、标题、客户…" id="global-q"></form>
+          <form class="search" id="global-search"><input name="q" placeholder="搜索工单编号、标题、员工…" id="global-q"></form>
           <div class="spacer"></div>
-          ${typeof V.portal === 'function' ? '<a class="btn sm" href="#/portal" target="_blank">客户门户 ↗</a>' : ''}
+          ${typeof V.portal === 'function' ? '<a class="btn sm" href="#/portal" target="_blank">员工门户 ↗</a>' : ''}
           <div class="user-chip" id="notif-btn" title="通知">🔔<span class="badge" id="notif-badge" style="background:var(--red);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;${unread ? '' : 'display:none'}">${unread}</span></div>
-          <div class="user-chip" id="user-chip">${U.avatar(me.name)}<div><div style="font-size:13px">${U.esc(me.name)}</div><div class="small muted"><span class="status-dot" style="background:${Store.AGENT_STATUS[me.status][1]}"></span> ${Store.AGENT_STATUS[me.status][0]} · ${Store.ROLE[me.role]}</div></div></div>
+          <div class="user-chip" id="user-chip">${U.avatar(me.name)}<div><div style="font-size:13px">${U.esc(me.name)}</div><div class="small muted"><span class="status-dot" style="background:${Store.AGENT_STATUS[me.status][1]}"></span> ${Store.AGENT_STATUS[me.status][0]} · ${U.esc(me.title || Store.ROLE[me.role])}</div></div></div>
         </header>
         <main class="content" id="content"></main>
       </div></div>`;
@@ -48,9 +48,10 @@ const App = (() => {
     document.getElementById('user-chip').onclick = e => {
       e.stopPropagation(); closeDrop();
       const d = document.createElement('div'); d.className = 'dropdown'; d.id = 'dropdown';
-      d.innerHTML = Object.entries(Store.AGENT_STATUS).map(([k, v]) => `<a data-st="${k}"><span class="status-dot" style="background:${v[1]}"></span> 设为${v[0]}</a>`).join('') + '<a id="btn-logout" style="border-top:1px solid var(--border)">退出登录</a>';
+      d.innerHTML = Object.entries(Store.AGENT_STATUS).map(([k, v]) => `<a data-st="${k}"><span class="status-dot" style="background:${v[1]}"></span> 设为${v[0]}</a>`).join('') + '<a id="btn-chpwd" style="border-top:1px solid var(--border)">修改密码</a><a id="btn-logout">退出登录</a>';
       e.currentTarget.appendChild(d);
       d.querySelectorAll('[data-st]').forEach(a => a.onclick = ev => { ev.stopPropagation(); me.status = a.dataset.st; Store.save(); closeDrop(); rebuild(); });
+      d.querySelector('#btn-chpwd').onclick = ev => { ev.stopPropagation(); closeDrop(); V.changePwdModal(false); };
       d.querySelector('#btn-logout').onclick = () => { Store.logout(); location.hash = '#/login'; rebuild(); };
     };
     document.getElementById('notif-btn').onclick = e => {
@@ -92,6 +93,7 @@ const App = (() => {
     }
     layout(me);
     refreshNav();
+    if (Store.pwdExpired(me) && !document.querySelector('#pwd-form')) setTimeout(() => V.changePwdModal(true), 0);
     const el = document.getElementById('content');
     el.scrollTop = 0;
     const [p0, p1] = parts;

@@ -1,25 +1,59 @@
 /* 核心功能测试 */
-module.exports = async ({ page, base, T, assert }) => {
+module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
   const go = async h => { await page.goto(base + h); await page.waitForTimeout(150); };
   const text = s => page.locator(s).first().innerText();
   const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('yonlink-ticket-db')));
 
-  await T('测试数据已生成（客服10/客户60/工单180）', async () => {
+  await T('测试数据已生成（9 技能组/23 工程师/60 员工/180 工单）', async () => {
     const d = await db();
-    assert(d.agents.length === 10 && d.customers.length === 60 && d.tickets.length === 180, `${d.agents.length}/${d.customers.length}/${d.tickets.length}`);
+    assert(d.agents.length === 23 && d.groups.length === 9 && d.customers.length === 60 && d.tickets.length === 180, `${d.agents.length}/${d.customers.length}/${d.tickets.length}`);
     assert(d.messages.length > 400, 'messages ' + d.messages.length);
   });
 
-  await T('错误密码登录失败', async () => {
-    await page.fill('#login-pwd', 'wrong'); await page.click('#login-btn');
-    await page.waitForSelector('.toast.err'); assert(page.url().includes('login') || !(await page.$('.layout')));
+  await T('登录页不显示任何密码，输入框为空', async () => {
+    const html = await page.content();
+    assert(!html.includes(PWD) && !html.includes('123456') && !/密码均为/.test(html), '页面含密码');
+    assert((await page.inputValue('#login-pwd')) === '', '密码框应为空');
+  });
+
+  await T('数据中不保存明文密码，仅保存加盐散列', async () => {
+    const raw = await page.evaluate(() => localStorage.getItem('yonlink-ticket-db'));
+    const d = JSON.parse(raw);
+    assert(!raw.includes(PWD) && d.agents.every(a => !('password' in a) && /^[0-9a-f]{64}$/.test(a.pwdHash)));
+    assert(new Set(d.agents.map(a => a.pwdHash)).size === d.agents.length, '相同密码不同账号散列应不同');
+  });
+
+  await T('工程师职级与技能组覆盖完整', async () => {
+    const d = await db();
+    for (const t of ['初级工程师', '中级工程师', '高级工程师', '副高级工程师', '资深工程师', '专家', '资深专家', '架构师', '资深架构师']) assert(d.agents.some(a => a.title === t), '缺少职级 ' + t);
+    for (const g of ['桌面支持组', '呼叫中心组', '账号组', '网络组', '安全组', '数据库组', '软件开发组', '大数据组', '虚拟化组']) assert(d.groups.some(x => x.name === g), '缺少 ' + g);
+    assert(d.customers.every(c => c.dept && !('company' in c)), '员工应只有部门，无公司');
+  });
+
+  await T('测试账号下拉只填入邮箱', async () => {
+    await page.selectOption('#login-pick', 'chensiyuan@yonlink.com');
+    assert((await page.inputValue('#login-email')) === 'chensiyuan@yonlink.com' && (await page.inputValue('#login-pwd')) === '');
+  });
+
+  await T('错误密码登录失败并提示剩余次数', async () => {
+    await page.fill('#login-email', 'admin@yonlink.com'); await page.fill('#login-pwd', 'wrong'); await page.click('#login-btn');
+    await page.waitForSelector('.toast.err'); assert((await page.locator('.toast.err').last().innerText()).includes('还可尝试'));
+    assert(!(await page.$('.layout')));
+  });
+
+  await T('连续 5 次错误锁定账号（正确密码也无法登录）', async () => {
+    for (let i = 0; i < 5; i++) { await page.fill('#login-email', 'luochen@yonlink.com'); await page.fill('#login-pwd', 'Bad#Pass' + i); await page.click('#login-btn'); await page.waitForTimeout(60); }
+    await page.fill('#login-email', 'luochen@yonlink.com'); await page.fill('#login-pwd', PWD); await page.click('#login-btn'); await page.waitForTimeout(100);
+    assert((await page.locator('.toast.err').last().innerText()).includes('锁定'));
+    assert(!(await page.$('.layout')));
   });
 
   await T('管理员登录进入工作台', async () => {
-    await page.fill('#login-pwd', '123456'); await page.click('#login-btn');
+    await page.fill('#login-email', 'admin@yonlink.com'); await page.fill('#login-pwd', PWD); await page.click('#login-btn');
     await page.waitForSelector('#kpi-mine');
     assert((await text('.page-head h2')).includes('系统管理员'));
     assert(Number(await text('#kpi-unassigned')) > 0, '未分配数应 > 0');
+    assert((await text('#user-chip')).includes('资深架构师'));
   });
 
   await T('工单列表分页展示 20 条', async () => {
@@ -49,16 +83,17 @@ module.exports = async ({ page, base, T, assert }) => {
   });
 
   await T('关键字搜索', async () => {
-    await go('#/tickets?view=all&q=' + encodeURIComponent('白屏'));
+    await go('#/tickets?view=all&q=' + encodeURIComponent('VPN'));
     const s = await page.locator('#ticket-table .subject').allInnerTexts();
-    assert(s.length > 0 && s.every(x => x.includes('白屏')), s.join(','));
+    assert(s.length > 0 && s.every(x => x.includes('VPN')), s.join(','));
   });
 
   let newId;
   await T('新建工单（必填校验 + 创建成功）', async () => {
     await go('#/tickets'); await page.click('#btn-new');
     await page.click('#nt-submit'); await page.waitForSelector('.toast.err');
-    await page.selectOption('#nt-customer', 'c4');
+    const norm = (await db()).customers.find(c => c.level === '普通员工').id;
+    await page.selectOption('#nt-customer', norm);
     await page.fill('#nt-subject', '自动化测试：系统无法导出报表');
     await page.fill('#nt-desc', '点击导出按钮无响应');
     await page.selectOption('#nt-priority', 'high');
@@ -155,9 +190,9 @@ module.exports = async ({ page, base, T, assert }) => {
 
   await T('新建客户（校验邮箱重复）并查看详情', async () => {
     await go('#/customers'); await page.click('#btn-new-cust');
-    await page.fill('#cu-name', '测试客户'); await page.fill('#cu-email', 'user1@163.com');
+    await page.fill('#cu-name', '测试客户'); await page.fill('#cu-email', 'emp001@yonlink.com');
     await page.click('.modal [data-ok]'); await page.waitForSelector('.toast.err');
-    await page.fill('#cu-email', 'tester@example.org'); await page.fill('#cu-company', '测试公司');
+    await page.fill('#cu-email', 'tester@example.org'); await page.selectOption('#cu-dept', '法务部');
     await page.click('.modal [data-ok]'); await page.waitForURL(/customers\/c/);
     assert((await text('.page-head h2')) === '测试客户');
   });
@@ -171,28 +206,63 @@ module.exports = async ({ page, base, T, assert }) => {
   });
 
   await T('客户搜索', async () => {
-    await go('#/customers?q=' + encodeURIComponent('测试公司'));
+    await go('#/customers?q=' + encodeURIComponent('tester@example'));
     assert((await page.locator('.tbl tbody tr').count()) === 1);
   });
 
-  await T('团队：新建客服并用新账号登录', async () => {
+  await T('团队：密码复杂度校验 + 新建工程师', async () => {
     await go('#/team'); await page.click('#btn-new-agent');
-    await page.fill('#ag-name', '测试客服'); await page.fill('#ag-email', 'qa@yonlink.com'); await page.fill('#ag-pwd', 'qa123');
-    await page.locator('.modal .grp').first().check(); await page.click('.modal [data-ok]');
+    await page.fill('#ag-name', '测试客服'); await page.fill('#ag-email', 'qa@yonlink.com');
+    await page.selectOption('#ag-title', '副高级工程师');
+    await page.locator('.modal .grp').first().check();
+    for (const weak of ['qa123', 'abcdefghij1A', 'Abcdefgh12', 'Qa@aaa12345', 'Qa@Test 2026']) {
+      await page.fill('#ag-pwd', weak); await page.click('.modal [data-ok]'); await page.waitForTimeout(60);
+      assert(await page.$('.modal'), '弱密码不应保存：' + weak);
+    }
+    await page.fill('#ag-pwd', 'Qa#Test2026x'); await page.click('.modal [data-ok]');
     await page.waitForSelector('.toast.ok');
     assert((await page.locator('#agent-table').innerText()).includes('qa@yonlink.com'));
-    await page.click('#user-chip'); await page.click('#btn-logout'); await page.waitForSelector('#login-form');
-    await page.fill('#login-email', 'qa@yonlink.com'); await page.fill('#login-pwd', 'qa123'); await page.click('#login-btn');
-    await page.waitForSelector('#kpi-mine');
+  });
+
+  await T('按技能组 / 职级筛选工程师', async () => {
+    await go('#/team?group=g5'); const t = await page.locator('#agent-table tbody').innerText();
+    assert(t.includes('林峰') && t.includes('何静') && !t.includes('陈思远'), t);
+    await go('#/team?title=' + encodeURIComponent('资深专家'));
+    assert((await page.locator('#agent-table tbody tr').count()) === 1);
+  });
+
+  await T('新账号首次登录强制修改密码', async () => {
+    await loginAs('qa@yonlink.com', 'Qa#Test2026x');
+    await page.waitForSelector('#pwd-form');
+    await page.mouse.click(5, 5); await page.waitForTimeout(80); assert(await page.$('#pwd-form'), '强制改密弹窗不可关闭');
+    await page.fill('#pwd-old', 'Qa#Test2026x'); await page.fill('#pwd-new', 'short'); await page.fill('#pwd-new2', 'short'); await page.click('#pwd-save');
+    await page.waitForSelector('.toast.err');
+    await page.fill('#pwd-new', 'Nq@Secure2027'); await page.fill('#pwd-new2', 'Nq@Secure2027'); await page.click('#pwd-save');
+    await page.waitForSelector('.toast.ok'); assert(!(await page.$('#pwd-form')));
     assert((await text('.page-head h2')).includes('测试客服'));
-    // 普通客服无团队编辑权限
-    await go('#/team'); assert(!(await page.$('#btn-new-agent')));
+    await go('#/team'); assert(!(await page.$('#btn-new-agent')), '普通工程师无团队编辑权限');
+  });
+
+  await T('用新密码重新登录，旧密码失效', async () => {
+    await loginAs('qa@yonlink.com', 'Nq@Secure2027');
+    assert(!(await page.$('#pwd-form')));
+    await page.click('#user-chip'); await page.click('#btn-logout');
+    await page.fill('#login-email', 'qa@yonlink.com'); await page.fill('#login-pwd', 'Qa#Test2026x'); await page.click('#login-btn');
+    await page.waitForSelector('.toast.err');
+  });
+
+  await T('用户菜单修改密码（校验当前密码与一致性）', async () => {
+    await loginAs('qa@yonlink.com', 'Nq@Secure2027');
+    await page.click('#user-chip'); await page.click('#btn-chpwd');
+    await page.fill('#pwd-old', 'Wrong#Pass1'); await page.fill('#pwd-new', 'Zz@Change2028'); await page.fill('#pwd-new2', 'Zz@Change2028'); await page.click('#pwd-save');
+    await page.waitForSelector('.toast.err');
+    await page.fill('#pwd-old', 'Nq@Secure2027'); await page.fill('#pwd-new2', 'Zz@Change2029'); await page.click('#pwd-save');
+    assert((await page.locator('.toast.err').last().innerText()).includes('不一致'));
+    await page.fill('#pwd-new2', 'Zz@Change2028'); await page.click('#pwd-save'); await page.waitForSelector('.toast.ok');
   });
 
   await T('通知中心：查看并跳转', async () => {
-    await page.click('#user-chip'); await page.click('#btn-logout');
-    await page.click('.demo-accts a:nth-of-type(5)'); // 陈思远
-    await page.waitForSelector('#kpi-mine');
+    await loginAs('chensiyuan@yonlink.com');
     await page.click('#notif-btn'); await page.waitForSelector('.notif-list');
     await page.locator('.notif-list .item').first().click();
     await page.waitForURL(/tickets\/\d+/);
@@ -201,7 +271,6 @@ module.exports = async ({ page, base, T, assert }) => {
   await T('切换在线状态', async () => {
     await page.click('#user-chip'); await page.click('[data-st=away]'); await page.waitForTimeout(100);
     assert((await page.locator('#user-chip').innerText()).includes('离开'));
-    await page.click('#user-chip'); await page.click('#btn-logout');
-    await page.click('.demo-accts a:nth-of-type(1)'); await page.waitForSelector('#kpi-mine');
+    await loginAs('admin@yonlink.com');
   });
 };

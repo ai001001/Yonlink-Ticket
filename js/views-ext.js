@@ -1,4 +1,4 @@
-/* 第二阶段视图：报表、知识库、设置（SLA/触发器/快捷回复/字段/系统）、客户门户 */
+/* 第二阶段视图：报表、知识库、设置（SLA/触发器/快捷回复/字段/系统）、员工门户 */
 
 /* ================= 数据报表 ================= */
 V.reports = (el, q) => {
@@ -33,26 +33,27 @@ V.reports = (el, q) => {
   el.innerHTML = `
   <div class="page-head"><h2>数据报表</h2><div class="actions">
     <select id="rep-days">${U.opts([{ value: 7, label: '近 7 天' }, { value: 30, label: '近 30 天' }, { value: 90, label: '近 90 天' }], days)}</select>
-    <button class="btn" id="rep-export">导出客服绩效</button></div></div>
+    <button class="btn" id="rep-export">导出工程师绩效</button></div></div>
   <div class="grid g4 mb16" id="rep-kpis">
     <div class="card kpi"><div class="label">新建工单</div><div class="value" id="rep-created">${ts.length}</div><div class="sub">已解决 ${solved.length} · 解决率 ${ts.length ? Math.round(solved.length / ts.length * 100) : 0}%</div></div>
     <div class="card kpi"><div class="label">平均首次响应</div><div class="value">${frt ? U.dur(frt) : '-'}</div><div class="sub">平均解决时长 ${art ? U.dur(art) : '-'}</div></div>
     <div class="card kpi"><div class="label">SLA 达标率</div><div class="value" style="color:${slaRate >= 80 ? 'var(--green)' : 'var(--orange)'}">${slaRate}%</div><div class="sub">统计已解决工单 ${slaT.length} 张</div></div>
-    <div class="card kpi"><div class="label">客户满意度</div><div class="value">${csat}%</div><div class="sub">共 ${rated.length} 条评价 · 4 星及以上为满意</div></div>
+    <div class="card kpi"><div class="label">员工满意度</div><div class="value">${csat}%</div><div class="sub">共 ${rated.length} 条评价 · 4 星及以上为满意</div></div>
   </div>
   <div class="card mb16"><div class="card-h"><h3>工单趋势</h3><span class="muted small" style="margin-left:auto">■ 新建 <span style="color:var(--green)">■ 解决</span></span></div><div class="card-b">
     <div class="bars" style="height:200px">${trend.map(d => `<div class="bar"><b>${d.c || ''}</b><div style="display:flex;gap:2px;align-items:flex-end;height:160px;width:100%;justify-content:center"><i style="height:${d.c / tmax * 100}%"></i><i style="height:${d.s / tmax * 100}%;background:var(--green)"></i></div><span>${d.l}</span></div>`).join('')}</div></div></div>
+  <div class="card mb16"><div class="card-h"><h3>技能组工单量</h3></div><div class="card-b" id="rep-groups">${hbars(group('groupId', Object.fromEntries(db.groups.map(g => [g.id, g.name]))))}</div></div>
   <div class="grid g3 mb16">
     <div class="card"><div class="card-h"><h3>渠道分布</h3></div><div class="card-b">${hbars(group('channel'))}</div></div>
     <div class="card"><div class="card-h"><h3>类型分布</h3></div><div class="card-b">${hbars(group('type'))}</div></div>
     <div class="card"><div class="card-h"><h3>满意度评分分布</h3></div><div class="card-b">${hbars(dist)}</div></div>
   </div>
-  <div class="card"><div class="card-h"><h3>客服绩效</h3></div>
-    <table class="tbl" id="agent-perf"><thead><tr><th>客服</th><th>受理工单</th><th>已解决</th><th>未解决</th><th>平均首次响应</th><th>平均解决时长</th><th>满意度</th></tr></thead><tbody>
-    ${agents.map(x => `<tr><td><div class="flex">${U.avatar(x.a.name, 'sm')}${U.esc(x.a.name)}</div></td><td>${x.total}</td><td>${x.solved}</td><td>${x.open}</td><td>${x.frt ? U.dur(x.frt) : '-'}</td><td>${x.art ? U.dur(x.art) : '-'}</td><td>${x.csat == null ? '-' : x.csat + '%（' + x.rated + '）'}</td></tr>`).join('')}
+  <div class="card"><div class="card-h"><h3>工程师绩效</h3></div>
+    <table class="tbl" id="agent-perf"><thead><tr><th>工程师</th><th>职级</th><th>技能组</th><th>受理工单</th><th>已解决</th><th>未解决</th><th>平均首次响应</th><th>平均解决时长</th><th>满意度</th></tr></thead><tbody>
+    ${agents.map(x => `<tr><td><div class="flex">${U.avatar(x.a.name, 'sm')}${U.esc(x.a.name)}</div></td><td>${U.esc(x.a.title || '')}</td><td class="small">${x.a.role === 'admin' ? '全部' : x.a.groups.map(g => U.esc((Store.group(g) || {}).name)).join('、')}</td><td>${x.total}</td><td>${x.solved}</td><td>${x.open}</td><td>${x.frt ? U.dur(x.frt) : '-'}</td><td>${x.art ? U.dur(x.art) : '-'}</td><td>${x.csat == null ? '-' : x.csat + '%（' + x.rated + '）'}</td></tr>`).join('')}
     </tbody></table></div>`;
   el.querySelector('#rep-days').onchange = e => location.hash = '#/reports?days=' + e.target.value;
-  el.querySelector('#rep-export').onclick = () => { U.downloadCSV(`客服绩效_近${days}天.csv`, [['客服', '受理工单', '已解决', '未解决', '平均首次响应(分钟)', '平均解决时长(分钟)', '满意度%'], ...agents.map(x => [x.a.name, x.total, x.solved, x.open, Math.round(x.frt / 60000), Math.round(x.art / 60000), x.csat == null ? '' : x.csat])]); U.toast('已导出', 'ok'); };
+  el.querySelector('#rep-export').onclick = () => { U.downloadCSV(`工程师绩效_近${days}天.csv`, [['工程师', '职级', '受理工单', '已解决', '未解决', '平均首次响应(分钟)', '平均解决时长(分钟)', '满意度%'], ...agents.map(x => [x.a.name, x.a.title || '', x.total, x.solved, x.open, Math.round(x.frt / 60000), Math.round(x.art / 60000), x.csat == null ? '' : x.csat])]); U.toast('已导出', 'ok'); };
 };
 
 /* ================= 知识库 ================= */
@@ -102,7 +103,7 @@ V.kbEdit = (el, a) => {
     <div class="card"><div class="card-b"><form id="kb-form">
       <div class="form-row"><label>标题 *</label><input name="title" id="kb-title" value="${U.esc(a.title)}"></div>
       <div class="form-grid"><div class="form-row"><label>分类</label><select name="cat">${U.opts(db.kbCategories.map(c => ({ value: c.id, label: c.name })), a.cat)}</select></div>
-      <div class="form-row"><label>发布到客户门户</label><label class="switch"><input type="checkbox" name="published" id="kb-pub" ${a.published ? 'checked' : ''}><span></span></label></div></div>
+      <div class="form-row"><label>发布到员工门户</label><label class="switch"><input type="checkbox" name="published" id="kb-pub" ${a.published ? 'checked' : ''}><span></span></label></div></div>
       <div class="form-row"><label>正文（支持简易 Markdown：# 标题、**加粗**、- 列表、1. 编号）</label><textarea name="body" id="kb-body" rows="14">${U.esc(a.body)}</textarea></div>
       <button class="btn primary" id="kb-save">保存</button></form></div></div>`;
   el.querySelector('#kb-form').onsubmit = e => {
@@ -196,7 +197,7 @@ V.setMacros = el => {
     U.modal({ title: m.id ? '编辑快捷回复' : '新建快捷回复',
       body: `<div class="form-row"><label>名称 *</label><input id="mac-name" value="${U.esc(m.name)}"></div><div class="form-row"><label>回复内容 *</label><textarea id="mac-body" rows="6">${U.esc(m.body)}</textarea></div>
         <div class="form-grid"><div class="form-row"><label>设置状态</label><select id="mac-status">${U.opts([{ value: '', label: '不修改' }, { value: 'open', label: '处理中' }, { value: 'pending', label: '待回复' }, { value: 'solved', label: '已解决' }], st)}</select></div>
-        <div class="form-row"><label>转客服组</label><select id="mac-group">${H.groupOpts(gp, '不修改')}</select></div><div class="form-row"><label>添加标签</label><input id="mac-tag" value="${U.esc(tag)}"></div></div>`,
+        <div class="form-row"><label>转技能组</label><select id="mac-group">${H.groupOpts(gp, '不修改')}</select></div><div class="form-row"><label>添加标签</label><input id="mac-tag" value="${U.esc(tag)}"></div></div>`,
       onMount(w, close) { w.querySelector('[data-ok]').onclick = () => {
         const name = w.querySelector('#mac-name').value.trim(), body = w.querySelector('#mac-body').value.trim();
         if (!name || !body) return U.toast('请填写名称和内容', 'err');
@@ -240,9 +241,9 @@ V.setGeneral = el => {
   el.innerHTML = `<div class="page-head"><h2>系统设置</h2></div>
     <div class="card mb16"><div class="card-b"><form id="gen-form" style="max-width:560px">
       <div class="form-row"><label>公司名称</label><input name="companyName" value="${U.esc(s.companyName)}"></div>
-      <div class="form-row"><label>客户门户标题</label><input name="portalTitle" id="gen-portal-title" value="${U.esc(s.portalTitle)}"></div>
+      <div class="form-row"><label>员工门户标题</label><input name="portalTitle" id="gen-portal-title" value="${U.esc(s.portalTitle)}"></div>
       <div class="form-row"><label>已解决工单自动关闭（天，0 为不自动关闭）</label><input name="autoCloseDays" type="number" min="0" value="${s.autoCloseDays}"></div>
-      <div class="form-row"><label>工单解决后邀请客户评价满意度</label><label class="switch"><input type="checkbox" name="csatEnabled" ${s.csatEnabled ? 'checked' : ''}><span></span></label></div>
+      <div class="form-row"><label>工单解决后邀请员工评价满意度</label><label class="switch"><input type="checkbox" name="csatEnabled" ${s.csatEnabled ? 'checked' : ''}><span></span></label></div>
       <button class="btn primary" id="gen-save">保存设置</button></form></div></div>
     <div class="card"><div class="card-h"><h3>数据管理</h3></div><div class="card-b flex wrap">
       <button class="btn" id="data-export">导出全部数据 (JSON)</button>
@@ -255,17 +256,17 @@ V.setGeneral = el => {
   el.querySelector('#data-reset').onclick = () => U.confirm('将清除所有改动并恢复演示数据，确定继续？', () => { Store.reset(); U.toast('已重置', 'ok'); App.rebuild(); });
 };
 
-/* ================= 客户自助门户 ================= */
+/* ================= 员工自助门户 ================= */
 V.portal = (parts, q) => {
   const db = Store.db, s = db.settings, app = document.getElementById('app');
   const [p0, p1] = parts;
-  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:#fff;border-bottom:1px solid var(--border)"><div class="portal flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">客服登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
+  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:#fff;border-bottom:1px solid var(--border)"><div class="portal flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
   const pub = db.articles.filter(a => a.published);
   document.querySelector('#app').innerHTML = '';
   const portalEmail = () => sessionStorage.getItem('yl-portal-email') || '';
 
   if (!p0) {
-    app.innerHTML = shell(`<div class="portal-head"><h1>您好，有什么可以帮您？</h1><p style="opacity:.85">搜索帮助文章，或提交工单联系我们的客服团队</p><form id="pt-search"><input name="q" placeholder="输入问题关键词，如：白屏、发票…" id="pt-q"></form></div>
+    app.innerHTML = shell(`<div class="portal-head"><h1>您好，有什么可以帮您？</h1><p style="opacity:.85">搜索帮助文章，或提交工单联系我们的工程师团队</p><form id="pt-search"><input name="q" placeholder="输入问题关键词，如：白屏、发票…" id="pt-q"></form></div>
       <div class="portal"><div class="grid g3 mb16">
         <a class="card kpi" href="#/portal/new" style="color:inherit"><div class="value" style="font-size:22px">📝 提交工单</div><div class="sub">描述您的问题，我们会尽快回复</div></a>
         <a class="card kpi" href="#/portal/my" style="color:inherit"><div class="value" style="font-size:22px">🔎 查询工单</div><div class="sub">查看处理进度、补充信息、评价服务</div></a>
@@ -293,7 +294,7 @@ V.portal = (parts, q) => {
   if (p0 === 'new') {
     app.innerHTML = shell(`<div class="portal"><h2 class="mb16">提交工单</h2><div class="card"><div class="card-b"><form id="pt-form">
       <div class="form-grid"><div class="form-row"><label>您的姓名 <span class="req">*</span></label><input name="name" id="pt-name"></div><div class="form-row"><label>邮箱 <span class="req">*</span></label><input name="email" id="pt-email" value="${U.esc(portalEmail())}"></div>
-      <div class="form-row"><label>手机号</label><input name="phone"></div><div class="form-row"><label>公司</label><input name="company"></div>
+      <div class="form-row"><label>电话/分机</label><input name="phone"></div><div class="form-row"><label>所属部门 <span class="req">*</span></label><select name="dept" id="pt-dept">${U.opts(db.depts, '', '请选择部门')}</select></div>
       <div class="form-row"><label>问题类型</label><select name="type">${U.opts(db.types, db.types[0])}</select></div>
       ${db.customFields.filter(f => f.type === 'select').map(cf => `<div class="form-row"><label>${U.esc(cf.label)}</label><select name="cf_${cf.key}">${U.opts(cf.options, '', '请选择')}</select></div>`).join('')}</div>
       <div class="form-row"><label>标题 <span class="req">*</span></label><input name="subject" id="pt-subject"></div>
@@ -304,10 +305,11 @@ V.portal = (parts, q) => {
       app.querySelector('#pt-suggest').innerHTML = hits.length ? `<div class="card-b mb16" style="background:var(--primary-l);border-radius:6px">这些文章或许能帮到您：${hits.map(a => `<div><a href="#/portal/kb/${a.id}" target="_blank">${U.esc(a.title)}</a></div>`).join('')}</div>` : ''; };
     app.querySelector('#pt-form').onsubmit = e => {
       e.preventDefault(); const d = U.formData(e.target);
-      if (!d.name || !d.email || !d.subject || !d.description) return U.toast('请填写必填项', 'err');
+      if (!d.name || !d.email || !d.dept || !d.subject || !d.description) return U.toast('请填写必填项', 'err');
+      if (!/@yonlink\.com$/i.test(d.email)) return U.toast('请使用公司邮箱（@yonlink.com）', 'err');
       if (!/^\S+@\S+\.\S+$/.test(d.email)) return U.toast('邮箱格式不正确', 'err');
       let c = db.customers.find(x => x.email.toLowerCase() === d.email.toLowerCase());
-      if (!c) c = Store.upsert('customers', { name: d.name, email: d.email, phone: d.phone, company: d.company || '个人客户', level: '普通', tags: ['新客户'], note: '通过客户门户注册', createdAt: Date.now() }, 'c');
+      if (!c) c = Store.upsert('customers', { name: d.name, email: d.email, phone: d.phone, dept: d.dept || '未填写部门', level: '普通员工', tags: ['门户注册'], note: '通过员工门户注册', createdAt: Date.now() }, 'c');
       const fields = {}; db.customFields.forEach(cf => fields[cf.key] = d['cf_' + cf.key] || '');
       const t = Store.createTicket({ customerId: c.id, subject: d.subject, description: d.description, type: d.type, channel: '网页表单', fields });
       sessionStorage.setItem('yl-portal-email', c.email);
@@ -335,22 +337,22 @@ V.portal = (parts, q) => {
     const canRate = s.csatEnabled && ['solved', 'closed'].includes(t.status) && !t.rating;
     app.innerHTML = shell(`<div class="portal"><a href="#/portal/my">← 我的工单</a>
       <div class="flex mt16 mb16"><h2>#${t.id} ${U.esc(t.subject)}</h2><span class="st st-${t.status}" id="pt-status">${Store.STATUS[t.status]}</span></div>
-      <div class="card mb16"><div class="timeline">${msgs.map(m => { const isAgent = m.authorType === 'agent'; const name = isAgent ? '客服 ' + (Store.agent(m.authorId) || {}).name : c.name;
+      <div class="card mb16"><div class="timeline">${msgs.map(m => { const isAgent = m.authorType === 'agent'; const name = isAgent ? '工程师 ' + (Store.agent(m.authorId) || {}).name : c.name;
         return `<div class="msg">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> · ${U.fmt(m.createdAt)}</div><div class="text">${U.esc(m.body)}</div></div></div>`; }).join('')}</div>
-      ${t.status !== 'closed' ? `<div class="composer"><textarea id="pt-reply" rows="3" placeholder="补充信息或回复客服…"></textarea><div class="flex mt8"><span style="flex:1"></span>${t.status === 'solved' ? '<button class="btn" id="pt-confirm">确认已解决并关闭</button>' : ''}<button class="btn primary" id="pt-send">发送</button></div></div>` : ''}</div>
+      ${t.status !== 'closed' ? `<div class="composer"><textarea id="pt-reply" rows="3" placeholder="补充信息或回复工程师…"></textarea><div class="flex mt8"><span style="flex:1"></span>${t.status === 'solved' ? '<button class="btn" id="pt-confirm">确认已解决并关闭</button>' : ''}<button class="btn primary" id="pt-send">发送</button></div></div>` : ''}</div>
       ${canRate ? `<div class="card" id="pt-rate-card"><div class="card-h"><h3>请为本次服务评分</h3></div><div class="card-b"><div id="pt-stars" style="font-size:30px;cursor:pointer;color:#f5a623">${[1, 2, 3, 4, 5].map(i => `<span data-s="${i}">☆</span>`).join('')}</div><textarea id="pt-rate-comment" rows="2" placeholder="说说您的感受（选填）" class="mt8"></textarea><button class="btn primary mt8" id="pt-rate">提交评价</button></div></div>` : ''}
       ${t.rating ? `<div class="card"><div class="card-b">您的评价：<span class="stars">${'★'.repeat(t.rating.score)}${'☆'.repeat(5 - t.rating.score)}</span> ${U.esc(t.rating.comment || '')}</div></div>` : ''}</div>`);
     const send = app.querySelector('#pt-send');
     if (send) send.onclick = () => { const v = app.querySelector('#pt-reply').value.trim(); if (!v) return U.toast('请输入内容', 'err'); Store.customerReply(t.id, v); U.toast('已发送', 'ok'); App.render(); };
     const cf = app.querySelector('#pt-confirm');
-    if (cf) cf.onclick = () => { Store.updateTicket(t.id, { status: 'closed' }, { by: '客户 ' + c.name, noAuto: true }); U.toast('工单已关闭，感谢您的反馈', 'ok'); App.render(); };
+    if (cf) cf.onclick = () => { Store.updateTicket(t.id, { status: 'closed' }, { by: '员工 ' + c.name, noAuto: true }); U.toast('工单已关闭，感谢您的反馈', 'ok'); App.render(); };
     if (canRate) {
       let score = 0; const stars = app.querySelectorAll('#pt-stars span');
       stars.forEach(sp => sp.onclick = () => { score = +sp.dataset.s; stars.forEach(x => x.textContent = +x.dataset.s <= score ? '★' : '☆'); });
       app.querySelector('#pt-rate').onclick = () => {
         if (!score) return U.toast('请选择评分', 'err');
         t.rating = { score, comment: app.querySelector('#pt-rate-comment').value.trim(), at: Date.now() };
-        Store.sys(t.id, `客户评价：${score} 星 ${t.rating.comment}`);
+        Store.sys(t.id, `员工评价：${score} 星 ${t.rating.comment}`);
         if (score <= 2) Store.notify(t.assigneeId, `工单 #${t.id} 收到 ${score} 星差评，请关注`, t.id);
         Store.save(); U.toast('感谢您的评价！', 'ok'); App.render();
       };

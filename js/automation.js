@@ -49,23 +49,23 @@ const Automation = (() => {
     priority: { label: '优先级', get: t => t.priority, options: () => Object.entries(Store.PRIORITY).map(([value, label]) => ({ value, label })) },
     status: { label: '状态', get: t => t.status, options: () => Object.entries(Store.STATUS).map(([value, label]) => ({ value, label })) },
     channel: { label: '渠道', get: t => t.channel, options: () => Store.db.channels },
-    groupId: { label: '客服组', get: t => t.groupId, options: () => Store.db.groups.map(g => ({ value: g.id, label: g.name })) },
-    'customer.level': { label: '客户等级', get: t => (Store.customer(t.customerId) || {}).level, options: () => ['普通', '银卡', '金卡', 'VIP'] },
-    'customer.company': { label: '客户公司', get: t => (Store.customer(t.customerId) || {}).company },
+    groupId: { label: '技能组', get: t => t.groupId, options: () => Store.db.groups.map(g => ({ value: g.id, label: g.name })) },
+    'customer.level': { label: '员工级别', get: t => (Store.customer(t.customerId) || {}).level, options: () => Store.db.levels },
+    'customer.dept': { label: '员工部门', get: t => (Store.customer(t.customerId) || {}).dept, options: () => Store.db.depts },
     tags: { label: '标签', get: t => t.tags.join(',') }
   };
   const OPS = { is: '等于', is_not: '不等于', contains: '包含', not_contains: '不包含' };
   const ACTIONS = {
     set_status: { label: '设置状态', options: FIELDS.status.options },
     set_priority: { label: '设置优先级', options: FIELDS.priority.options },
-    set_group: { label: '分配到客服组', options: FIELDS.groupId.options },
-    set_assignee: { label: '分配给客服', options: () => Store.db.agents.map(a => ({ value: a.id, label: a.name })) },
+    set_group: { label: '分配到技能组', options: FIELDS.groupId.options },
+    set_assignee: { label: '分配给工程师', options: () => Store.db.agents.map(a => ({ value: a.id, label: a.name })) },
     auto_assign: { label: '组内自动分配（负载均衡）', options: null },
     set_type: { label: '设置类型', options: FIELDS.type.options },
     add_tag: { label: '添加标签', options: null },
     notify_assignee: { label: '通知受理人', options: null }
   };
-  const EVENTS = { create: '工单创建时', update: '工单更新时', customer_reply: '客户回复时' };
+  const EVENTS = { create: '工单创建时', update: '工单更新时', customer_reply: '员工回复时' };
 
   function match(t, c) {
     const v = String(FIELDS[c.field] ? FIELDS[c.field].get(t) || '' : ''), x = String(c.value || '');
@@ -90,7 +90,7 @@ const Automation = (() => {
     switch (a.type) {
       case 'set_status': t.status = a.value; desc.push('状态→' + Store.STATUS[a.value]); if (a.value === 'solved') t.solvedAt = Date.now(); break;
       case 'set_priority': t.priority = a.value; desc.push('优先级→' + Store.PRIORITY[a.value]); break;
-      case 'set_group': t.groupId = a.value; desc.push('客服组→' + (Store.group(a.value) || {}).name); break;
+      case 'set_group': t.groupId = a.value; desc.push('技能组→' + (Store.group(a.value) || {}).name); break;
       case 'set_type': t.type = a.value; desc.push('类型→' + a.value); break;
       case 'set_assignee': t.assigneeId = a.value; if (t.status === 'new') t.status = 'open'; Store.notify(a.value, `工单 #${t.id} 已自动分配给你`, t.id); desc.push('受理人→' + (Store.agent(a.value) || {}).name); break;
       case 'auto_assign': { const ag = leastLoaded(t.groupId); if (ag) { t.assigneeId = ag.id; if (t.status === 'new') t.status = 'open'; Store.notify(ag.id, `工单 #${t.id} 已自动分配给你`, t.id); desc.push('自动分配→' + ag.name); } break; }

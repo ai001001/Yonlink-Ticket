@@ -4,24 +4,47 @@ const Store = (() => {
   let db;
   const STATUS = { new: '新建', open: '处理中', pending: '待回复', solved: '已解决', closed: '已关闭' };
   const PRIORITY = { urgent: '紧急', high: '高', normal: '普通', low: '低' };
-  const ROLE = { admin: '管理员', supervisor: '主管', agent: '客服' };
+  const ROLE = { admin: '管理员', supervisor: '组长', agent: '工程师' };
   const AGENT_STATUS = { online: ['在线', '#1a9f5c'], busy: ['忙碌', '#e8890c'], away: ['离开', '#8b93a5'], offline: ['离线', '#cdd3de'] };
 
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-    if (!db || !db.version) { db = Seed.build(); save(); }
+    if (!db || db.version !== 2) { db = Seed.build(); save(); }
     return db;
   }
   function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
   function reset() { db = Seed.build(); save(); }
 
   // ---- 会话 ----
+  // 登录：散列校验 + 连续失败锁定
+  const FKEY = 'yonlink-ticket-fails';
+  function fails() { try { return JSON.parse(localStorage.getItem(FKEY)) || {}; } catch (e) { return {}; } }
   function login(email, pwd) {
-    const a = db.agents.find(x => x.email === email && x.password === pwd && !x.disabled);
-    if (!a) return null;
+    email = String(email || '').trim().toLowerCase();
+    const set = db.settings, max = Number(set.maxLoginFails) || 5, lockMs = (Number(set.lockMinutes) || 15) * 60000;
+    const f = fails(), rec = f[email] || { n: 0, until: 0 };
+    if (rec.until > Date.now()) return { error: `账号已锁定，请 ${Math.ceil((rec.until - Date.now()) / 60000)} 分钟后再试` };
+    const a = db.agents.find(x => x.email.toLowerCase() === email);
+    if (!a || a.disabled || a.pwdHash !== U.hashPwd(email, pwd)) {
+      rec.n = (rec.until && rec.until <= Date.now() ? 0 : rec.n) + 1; rec.until = 0;
+      if (rec.n >= max) { rec.until = Date.now() + lockMs; rec.n = 0; }
+      f[email] = rec; localStorage.setItem(FKEY, JSON.stringify(f));
+      return { error: rec.until ? `连续 ${max} 次密码错误，账号已锁定 ${lockMs / 60000} 分钟` : `邮箱或密码错误，还可尝试 ${max - rec.n} 次` };
+    }
+    delete f[email]; localStorage.setItem(FKEY, JSON.stringify(f));
     localStorage.setItem(SKEY, a.id);
-    return a;
+    a.lastLoginAt = Date.now(); save();
+    return { agent: a };
   }
+  function setPassword(agentId, pwd) {
+    const a = agent(agentId); const err = U.checkPwd(pwd, a.email);
+    if (err) return err;
+    const h = U.hashPwd(a.email, pwd);
+    if (h === a.pwdHash) return '新密码不能与当前密码相同';
+    a.pwdHash = h; a.pwdChangedAt = Date.now(); a.mustChangePwd = false; save();
+    return '';
+  }
+  function pwdExpired(a) { const d = Number(db.settings.pwdExpireDays) || 0; return a.mustChangePwd || (d > 0 && Date.now() - (a.pwdChangedAt || 0) > d * 86400000); }
   function logout() { localStorage.removeItem(SKEY); }
   function me() { const id = localStorage.getItem(SKEY); return id ? db.agents.find(a => a.id === id) : null; }
 
@@ -56,7 +79,7 @@ const Store = (() => {
       const q = f.q.toLowerCase();
       list = list.filter(t => {
         const c = customer(t.customerId) || {};
-        return String(t.id).includes(q) || t.subject.toLowerCase().includes(q) || (c.name || '').includes(q) || (c.company || '').includes(q) || (c.email || '').toLowerCase().includes(q) || t.tags.some(x => x.includes(q));
+        return String(t.id).includes(q) || t.subject.toLowerCase().includes(q) || (c.name || '').includes(q) || (c.dept || '').includes(q) || (c.email || '').toLowerCase().includes(q) || t.tags.some(x => x.includes(q));
       });
     }
     const sort = f.sort || 'updatedAt', dir = f.dir === 'asc' ? 1 : -1;
@@ -155,7 +178,7 @@ const Store = (() => {
     t.updatedAt = Date.now();
     if (window.Automation) Automation.run('customer_reply', t);
     if (t.status === 'pending') updateTicket(id, { status: 'open' }, { by: '系统', noAuto: true });
-    notify(t.assigneeId, `客户回复了工单 #${t.id}`, t.id);
+    notify(t.assigneeId, `员工回复了工单 #${t.id}`, t.id);
     save();
   }
 
@@ -181,7 +204,7 @@ const Store = (() => {
   }
 
   return {
-    load, save, reset, login, logout, me, agent, customer, group, ticket, messagesOf, filterTickets,
+    load, save, reset, login, setPassword, pwdExpired, logout, me, agent, customer, group, ticket, messagesOf, filterTickets,
     createTicket, updateTicket, reply, customerReply, upsert, remove, notify, sys, mergeTickets,
     STATUS, PRIORITY, ROLE, AGENT_STATUS,
     get db() { return db; }

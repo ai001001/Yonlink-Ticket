@@ -238,6 +238,16 @@ module.exports = async ({ page, base, T, assert, loginAs }) => {
     assert((await dl.suggestedFilename()).endsWith('.json'));
     await page.click('#data-reset'); await page.click('.modal [data-ok]'); await page.waitForTimeout(200);
     assert((await db()).tickets.length === 180);
+    assert(await page.$('#login-form'), '重置后应要求重新登录');
+  });
+
+  await T('停用账号后会话立即失效', async () => {
+    await loginAs('admin@yonlink.com');
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('yonlink-ticket-db')); d.agents.find(a => a.id === 'a1').disabled = true; localStorage.setItem('yonlink-ticket-db', JSON.stringify(d)); });
+    await page.reload(); await page.waitForTimeout(150);
+    assert(await page.$('#login-form'));
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('yonlink-ticket-db')); d.agents.find(a => a.id === 'a1').disabled = false; localStorage.setItem('yonlink-ticket-db', JSON.stringify(d)); });
+    await page.reload();
   });
 
   await T('普通工程师看不到管理类菜单', async () => {

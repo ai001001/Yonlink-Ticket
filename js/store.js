@@ -9,11 +9,11 @@ const Store = (() => {
 
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-    if (!db || db.version !== 2) { db = Seed.build(); save(); }
+    if (!db || db.version !== 2) { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
     return db;
   }
   function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
-  function reset() { db = Seed.build(); save(); }
+  function reset() { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
 
   // ---- 会话 ----
   // 登录：散列校验 + 连续失败锁定
@@ -46,7 +46,7 @@ const Store = (() => {
   }
   function pwdExpired(a) { const d = Number(db.settings.pwdExpireDays) || 0; return a.mustChangePwd || (d > 0 && Date.now() - (a.pwdChangedAt || 0) > d * 86400000); }
   function logout() { localStorage.removeItem(SKEY); }
-  function me() { const id = localStorage.getItem(SKEY); return id ? db.agents.find(a => a.id === id) : null; }
+  function me() { const id = localStorage.getItem(SKEY); const a = id ? db.agents.find(x => x.id === id) : null; return a && !a.disabled ? a : null; }
 
   // ---- 查询 ----
   const agent = id => db.agents.find(a => a.id === id);

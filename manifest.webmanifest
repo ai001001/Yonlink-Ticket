@@ -1,0 +1,24 @@
+{
+  "id": "./?app=engineer",
+  "name": "永联工单 · 工程师端",
+  "short_name": "永联工单",
+  "description": "永联 IT 服务台工程师移动客户端：处理工单、审批变更与服务申请、查看值班与通知",
+  "lang": "zh-CN",
+  "start_url": "./?source=pwa#/dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14213d",
+  "theme_color": "#14213d",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "我的待处理", "url": "./?source=pwa#/tickets?view=mine", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "审批中心", "url": "./?source=pwa#/approvals", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "新建工单", "url": "./?source=pwa#/tickets?new=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

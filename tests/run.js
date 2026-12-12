@@ -3,14 +3,14 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 function serve() {
   return new Promise(res => {
     const srv = http.createServer((req, resp) => {
       let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
       const f = path.join(ROOT, p);
       if (!f.startsWith(ROOT) || !fs.existsSync(f)) { resp.writeHead(404); return resp.end(); }
-      resp.writeHead(200, { 'Content-Type': (MIME[path.extname(f)] || 'text/plain') + ';charset=utf-8' });
+      resp.writeHead(200, { 'Content-Type': (MIME[path.extname(f)] || 'text/plain') + (path.extname(f) === '.png' ? '' : ';charset=utf-8') });
       fs.createReadStream(f).pipe(resp);
     }).listen(0, () => res(srv));
   });
@@ -52,6 +52,7 @@ function serve() {
   if (suite === 'core' || suite === 'all') { console.log('\n[核心功能测试]'); await require('./core.test')(ctxObj); }
   if (suite === 'ext' || suite === 'all') { console.log('\n[扩展功能测试]'); await require('./ext.test')(ctxObj); }
   if (suite === 'more' || suite === 'all') { console.log('\n[服务目录/附件/@提及/审计测试]'); await require('./more.test')(ctxObj); }
+  if (suite === 'mobile' || suite === 'all') { console.log('\n[移动客户端测试]'); await require('./mobile.test')(Object.assign({ browser }, ctxObj)); }
   if (suite === 'itsm' || suite === 'all') { console.log('\n[ITSM 与界面测试]'); await require('./itsm.test')(Object.assign({ browser, ctx }, ctxObj)); }
 
   await T('全程无 JS 运行时错误', async () => assert(errors.length === 0, errors.join(' | ')));

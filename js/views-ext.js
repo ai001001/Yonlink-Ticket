@@ -263,13 +263,13 @@ V.setGeneral = el => {
 V.portal = (parts, q) => {
   const db = Store.db, s = db.settings, app = document.getElementById('app');
   const [p0, p1] = parts;
-  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:var(--card);border-bottom:1px solid var(--border)"><div class="portal flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/catalog">服务目录</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
+  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:var(--card);border-bottom:1px solid var(--border)"><div class="portal portal-top flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/catalog">服务目录</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
   const pub = db.articles.filter(a => a.published);
   document.querySelector('#app').innerHTML = '';
   const portalEmail = () => sessionStorage.getItem('yl-portal-email') || '';
 
   if (!p0) {
-    app.innerHTML = shell(`<div class="portal-head"><h1>您好，有什么可以帮您？</h1><p style="opacity:.85">搜索帮助文章，或提交工单联系我们的工程师团队</p><form id="pt-search"><input name="q" placeholder="输入问题关键词，如：白屏、发票…" id="pt-q"></form></div>
+    app.innerHTML = shell(`<div class="portal-head"><h1>您好，有什么可以帮您？</h1><p style="opacity:.85">搜索帮助文章，或提交工单联系我们的工程师团队</p><form id="pt-search"><input name="q" placeholder="输入问题关键词，如：VPN、打印机、密码…" id="pt-q"></form></div>
       <div class="portal"><div class="grid g3 mb16">
         <a class="card kpi" href="#/portal/catalog" style="color:inherit"><div class="value" style="font-size:22px">▦ 服务目录</div><div class="sub">申请电脑、软件、VPN、权限等标准服务</div></a>
         <a class="card kpi" href="#/portal/new" style="color:inherit"><div class="value" style="font-size:22px">📝 提交工单</div><div class="sub">描述您的问题，我们会尽快回复</div></a>

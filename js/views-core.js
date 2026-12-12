@@ -192,7 +192,7 @@ V.tickets = (el, q) => {
         <td>${U.esc(c.name)}<div class="small muted">${U.esc(c.dept)}</div></td>
         <td>${H.status(t.status)}</td><td>${H.prio(t.priority)}</td><td>${H.agentName(t.assigneeId)}</td><td>${H.groupName(t.groupId)}</td>
         <td>${H.sla(t)}</td><td class="muted small">${U.fmt(t.createdAt)}</td><td class="muted small">${U.ago(t.updatedAt)}</td></tr>`; }).join('')}
-      </tbody></table>` : '<div class="empty">没有符合条件的工单</div>'}
+      </tbody></table>${window.Mobile ? Mobile.ticketCards(rows) : ''}` : '<div class="empty">没有符合条件的工单</div>'}
     <div class="pager"><span class="muted small">第 ${st.page} / ${pages} 页</span>
       <button class="btn sm" id="pg-prev" ${st.page <= 1 ? 'disabled' : ''}>上一页</button>
       <button class="btn sm" id="pg-next" ${st.page >= pages ? 'disabled' : ''}>下一页</button></div>
@@ -207,6 +207,8 @@ V.tickets = (el, q) => {
   el.querySelector('#pg-prev').onclick = () => { st.page--; rerender(); };
   el.querySelector('#pg-next').onclick = () => { st.page++; rerender(); };
   el.querySelector('#btn-new').onclick = () => V.newTicketModal();
+  const fab = el.querySelector('#fab-new'); if (fab) fab.onclick = () => V.newTicketModal();
+  if (q.new && !V._newOpened) { V._newOpened = true; setTimeout(() => { V._newOpened = false; }, 800); V.newTicketModal(); }
   el.querySelector('#btn-export').onclick = () => {
     U.downloadCSV(`工单导出_${U.fmt(Date.now(), false)}.csv`, [['编号', '标题', '状态', '优先级', '类型', '渠道', '员工', '部门', '受理人', '技能组', '标签', '创建时间', '解决时间', '满意度'],
       ...list.map(t => { const c = Store.customer(t.customerId) || {}; return [t.id, t.subject, Store.STATUS[t.status], Store.PRIORITY[t.priority], t.type, t.channel, c.name, c.dept, (Store.agent(t.assigneeId) || {}).name || '', (Store.group(t.groupId) || {}).name || '', t.tags.join('|'), U.fmt(t.createdAt), U.fmt(t.solvedAt), t.rating ? t.rating.score : '']; })]);

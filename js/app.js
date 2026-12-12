@@ -5,6 +5,7 @@ const App = (() => {
     { path: 'dashboard', label: '工作台', ico: '◉' },
     { path: 'tickets', label: '工单', ico: '▤', badge: () => Store.filterTickets({ view: 'unassigned' }).length },
     { path: 'customers', label: '员工', ico: '☺' },
+    { path: 'approvals', label: '审批中心', ico: '✓', need: 'approvals', badge: () => window.Mobile ? Mobile.counts().ap : 0 },
     { path: 'kb', label: '知识库', ico: '❏', need: 'kb' },
     { path: 'reports', label: '数据报表', ico: '▥', need: 'reports' },
     { group: 'ITSM 流程', need: 'changes' },
@@ -104,7 +105,7 @@ const App = (() => {
       V.login(); return;
     }
     layout(me);
-    refreshNav();
+    App.refreshNav();
     if (Store.pwdExpired(me) && !document.querySelector('#pwd-form')) setTimeout(() => V.changePwdModal(true), 0);
     const el = document.getElementById('content');
     el.scrollTop = 0;

@@ -44,9 +44,10 @@ V.login = (el) => {
         ${db.groups.map(g => `<optgroup label="${U.esc(g.name)}">${db.agents.filter(a => a.groups[0] === g.id && a.role !== 'admin').map(a => `<option value="${U.esc(a.email)}">${U.esc(a.name)} · ${U.esc(a.title || '')}${a.role === 'supervisor' ? '（组长）' : ''}</option>`).join('')}</optgroup>`).join('')}
         <optgroup label="系统管理">${db.agents.filter(a => a.role === 'admin').map(a => `<option value="${U.esc(a.email)}">${U.esc(a.name)} · ${U.esc(a.title || '')}</option>`).join('')}</optgroup>
         </select></div>
-      <p class="mt16 small"><a href="#/portal">→ 访问员工自助服务门户</a></p>
+      <p class="mt16 small flex between"><a href="#/portal">→ 访问员工自助服务门户</a><a id="login-lang" data-noi18n>🌐 ${I18n.label()}</a></p>
     </div>
   </div>`;
+  document.getElementById('login-lang').onclick = () => I18n.toggle();
   const pwd = document.getElementById('login-pwd'), hint = document.getElementById('login-hint');
   let quick = false;
   const quickOn = db.settings.demoQuickLogin !== false;
@@ -330,14 +331,14 @@ V.ticket = (el, q, id) => {
   </div>`;
   const rerender = () => V.ticket(el, q, id);
   el.querySelectorAll('[data-mode]').forEach(a => a.onclick = () => { V._composeMode = a.dataset.mode; const v = el.querySelector('#reply-body').value; rerender(); el.querySelector('#reply-body').value = v; });
-  el.querySelectorAll('#props select[data-f]').forEach(s => s.onchange = () => { Store.updateTicket(t.id, { [s.dataset.f]: s.value }); U.toast('已更新', 'ok'); App.refreshNav(); rerender(); });
+  el.querySelectorAll('#props select[data-f]').forEach(s => s.onchange = () => { if (!Store.updateTicket(t.id, { [s.dataset.f]: s.value })) return rerender(); U.toast('已更新', 'ok'); App.refreshNav(); rerender(); });
   el.querySelectorAll('#props [data-cf]').forEach(s => s.onchange = () => { Store.updateTicket(t.id, { fields: { [s.dataset.cf]: s.value } }); U.toast('已更新', 'ok'); });
   el.querySelectorAll('[data-rmtag]').forEach(a => a.onclick = () => { Store.updateTicket(t.id, { tags: t.tags.filter(x => x !== a.dataset.rmtag) }); rerender(); });
   el.querySelector('#tag-add').onclick = () => { const v = el.querySelector('#tag-input').value.trim(); if (v && !t.tags.includes(v)) { Store.updateTicket(t.id, { tags: [...t.tags, v] }); if (!db.tagPool.includes(v)) { db.tagPool.push(v); Store.save(); } } rerender(); };
   el.querySelector('#btn-follow').onclick = () => { t.followers = following ? t.followers.filter(x => x !== me.id) : [...(t.followers || []), me.id]; Store.save(); U.toast(following ? '已取消关注' : '已关注', 'ok'); rerender(); };
   const take = el.querySelector('#btn-take'); if (take) take.onclick = () => { Store.updateTicket(t.id, { assigneeId: me.id }); U.toast('已领取', 'ok'); App.refreshNav(); rerender(); };
-  const solve = el.querySelector('#btn-solve'); if (solve) solve.onclick = () => { Store.updateTicket(t.id, { status: 'solved' }); U.toast('工单已解决', 'ok'); App.refreshNav(); rerender(); };
-  const cl = el.querySelector('#btn-close'); if (cl) cl.onclick = () => U.confirm('确定关闭该工单？关闭后员工无法继续回复。', () => { Store.updateTicket(t.id, { status: 'closed' }); U.toast('工单已关闭', 'ok'); App.refreshNav(); rerender(); });
+  const solve = el.querySelector('#btn-solve'); if (solve) solve.onclick = () => { if (!Store.updateTicket(t.id, { status: 'solved' })) return; U.toast('工单已解决', 'ok'); App.refreshNav(); rerender(); };
+  const cl = el.querySelector('#btn-close'); if (cl) cl.onclick = () => U.confirm('确定关闭该工单？关闭后员工无法继续回复。', () => { if (!Store.updateTicket(t.id, { status: 'closed' })) return; U.toast('工单已关闭', 'ok'); App.refreshNav(); rerender(); });
   const ro = el.querySelector('#btn-reopen'); if (ro) ro.onclick = () => { Store.updateTicket(t.id, { status: 'open' }); U.toast('工单已重新打开', 'ok'); rerender(); };
   const del = el.querySelector('#btn-del'); if (del) del.onclick = () => U.confirm(`确定删除工单 #${t.id}？`, () => { t.deleted = true; Store.save(); U.toast('已删除', 'ok'); App.refreshNav(); location.hash = '#/tickets'; });
   const send = el.querySelector('#btn-send');

@@ -1,17 +1,42 @@
 /* 第二阶段：SLA 引擎 + 触发器自动化 + 快捷回复 */
 const SLA = {
+  /* 工作日历：判断某天是否工作日（节假日 / 调休上班日 / 每周工作日） */
+  isWorkday(d) {
+    const c = (Store.db.settings.businessHours) || {}; const k = U.ymd(d);
+    if ((c.extraWorkdays || []).some(x => x.date === k)) return true;
+    if ((c.holidays || []).some(x => x.date === k)) return false;
+    return (c.workdays || [1, 2, 3, 4, 5]).includes(new Date(d).getDay());
+  },
+  /* 从 start 起累加 minutes 分钟（按策略日历：7×24 或 工作时间） */
+  due(start, minutes, p) {
+    const c = Store.db.settings.businessHours;
+    if (!p || p.calendar !== 'business' || !c) return start + minutes * 60000;
+    const [sh, sm] = (c.start || '09:00').split(':').map(Number), [eh, em] = (c.end || '18:00').split(':').map(Number);
+    let left = minutes * 60000, cur = new Date(start);
+    for (let i = 0; i < 800 && left > 0; i++) {
+      const d0 = new Date(cur); d0.setHours(0, 0, 0, 0);
+      const ws = new Date(d0).setHours(sh, sm, 0, 0), we = new Date(d0).setHours(eh, em, 0, 0);
+      if (SLA.isWorkday(d0) && cur.getTime() < we) {
+        const from = Math.max(cur.getTime(), ws), avail = we - from;
+        if (left <= avail) return from + left;
+        left -= avail;
+      }
+      cur = new Date(d0.getTime() + 86400000 + 3600000); cur.setHours(0, 0, 0, 0);
+    }
+    return cur.getTime();
+  },
   policy(t) { return Store.db.slaPolicies.find(p => p.enabled && p.priority === t.priority); },
   state(t) {
     const p = SLA.policy(t); const now = Date.now();
     if (!p) return { none: true };
-    const frDue = t.createdAt + p.firstResponse * 60000, resDue = t.createdAt + p.resolve * 60000;
+    const frDue = SLA.due(t.createdAt, p.firstResponse, p), resDue = SLA.due(t.createdAt, p.resolve, p);
     const frAt = t.firstReplyAt, resAt = t.solvedAt;
     const frBreached = frAt ? frAt > frDue : now > frDue;
     const resBreached = resAt ? resAt > resDue : now > resDue;
     const done = ['solved', 'closed'].includes(t.status);
     // 下一个目标
     let target = null;
-    if (!done) target = !frAt ? { kind: '首次响应', due: frDue, total: p.firstResponse * 60000 } : { kind: '解决', due: resDue, total: p.resolve * 60000 };
+    if (!done) target = !frAt ? { kind: '首次响应', due: frDue, total: frDue - t.createdAt } : { kind: '解决', due: resDue, total: resDue - t.createdAt };
     return { policy: p, frDue, resDue, frBreached, resBreached, breached: frBreached || resBreached, done, target };
   },
   chip(t) {

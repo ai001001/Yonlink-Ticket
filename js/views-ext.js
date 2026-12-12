@@ -123,9 +123,9 @@ V.setSLA = el => {
   const db = Store.db;
   const active = db.tickets.filter(t => !t.mergedInto);
   el.innerHTML = `<div class="page-head"><h2>SLA 策略</h2><span class="muted">按优先级设定首次响应与解决时效目标（分钟）</span></div>
-    <div class="card"><table class="tbl" id="sla-table"><thead><tr><th>策略名称</th><th>适用优先级</th><th>首次响应目标</th><th>解决目标</th><th>达标率</th><th>启用</th><th></th></tr></thead><tbody>
+    <div class="card"><table class="tbl" id="sla-table"><thead><tr><th>策略名称</th><th>适用优先级</th><th>计时方式</th><th>首次响应目标</th><th>解决目标</th><th>达标率</th><th>启用</th><th></th></tr></thead><tbody>
     ${db.slaPolicies.map(p => { const ts = active.filter(t => t.priority === p.priority && ['solved', 'closed'].includes(t.status)); const ok = ts.filter(t => !SLA.state(t).breached).length;
-      return `<tr data-id="${p.id}"><td><input data-k="name" value="${U.esc(p.name)}"></td><td>${H.prio(p.priority)}</td><td><input data-k="firstResponse" type="number" min="1" value="${p.firstResponse}" style="width:90px"> 分钟</td><td><input data-k="resolve" type="number" min="1" value="${p.resolve}" style="width:90px"> 分钟</td>
+      return `<tr data-id="${p.id}"><td><input data-k="name" value="${U.esc(p.name)}"></td><td>${H.prio(p.priority)}</td><td><select data-k="calendar">${U.opts([{ value: '24x7', label: '7×24 小时' }, { value: 'business', label: '工作时间' }], p.calendar || '24x7')}</select></td><td><input data-k="firstResponse" type="number" min="1" value="${p.firstResponse}" style="width:90px"> 分钟</td><td><input data-k="resolve" type="number" min="1" value="${p.resolve}" style="width:90px"> 分钟</td>
       <td>${ts.length ? Math.round(ok / ts.length * 100) + '%' : '-'}</td><td><label class="switch"><input type="checkbox" data-k="enabled" ${p.enabled ? 'checked' : ''}><span></span></label></td><td class="muted small">${U.dur(p.firstResponse * 60000)} / ${U.dur(p.resolve * 60000)}</td></tr>`; }).join('')}
     </tbody></table><div class="card-b"><button class="btn primary" id="sla-save">保存 SLA 策略</button></div></div>`;
   el.querySelector('#sla-save').onclick = () => {
@@ -133,7 +133,7 @@ V.setSLA = el => {
       const p = db.slaPolicies.find(x => x.id === tr.dataset.id);
       const fr = +tr.querySelector('[data-k=firstResponse]').value, rs = +tr.querySelector('[data-k=resolve]').value;
       if (!(fr > 0 && rs > 0) || fr > rs) return U.toast(`「${p.name}」时效无效：需大于 0 且响应时效不大于解决时效`, 'err');
-      Object.assign(p, { name: tr.querySelector('[data-k=name]').value, firstResponse: fr, resolve: rs, enabled: tr.querySelector('[data-k=enabled]').checked });
+      Object.assign(p, { name: tr.querySelector('[data-k=name]').value, firstResponse: fr, resolve: rs, enabled: tr.querySelector('[data-k=enabled]').checked, calendar: tr.querySelector('[data-k=calendar]').value });
     }
     Store.audit('修改 SLA 策略'); Store.save(); U.toast('SLA 策略已保存', 'ok'); V.setSLA(el);
   };
@@ -263,7 +263,7 @@ V.setGeneral = el => {
 V.portal = (parts, q) => {
   const db = Store.db, s = db.settings, app = document.getElementById('app');
   const [p0, p1] = parts;
-  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:var(--card);border-bottom:1px solid var(--border)"><div class="portal portal-top flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/catalog">服务目录</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
+  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:var(--card);border-bottom:1px solid var(--border)"><div class="portal portal-top flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/catalog">服务目录</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a id="pt-lang" class="small" data-noi18n onclick="I18n.toggle()">🌐 ${I18n.label()}</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
   const pub = db.articles.filter(a => a.published);
   document.querySelector('#app').innerHTML = '';
   const portalEmail = () => sessionStorage.getItem('yl-portal-email') || '';

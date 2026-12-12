@@ -1,8 +1,8 @@
 /* Service Worker：缓存应用外壳，支持离线打开 */
-const VERSION = 'yl-v5-20261212';
+const VERSION = 'yl-v6-20261212';
 const SHELL = ['./', './index.html', './css/app.css', './manifest.webmanifest', './manifest-portal.webmanifest',
   './js/util.js', './js/seed.js', './js/seed-itsm.js', './js/store.js', './js/automation.js', './js/views-core.js', './js/views-ext.js',
-  './js/views-itsm.js', './js/views-more.js', './js/views-mobile.js', './js/app.js',
+  './js/views-itsm.js', './js/views-more.js', './js/views-plus.js', './js/i18n.js', './js/views-mobile.js', './js/app.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/portal-192.png', './icons/portal-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

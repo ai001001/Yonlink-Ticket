@@ -111,7 +111,19 @@
     ];
     db.catalog = cat.map(([name, icon, groupId, needApproval, slaHours, desc, fields], i) => ({ id: 'cat' + (i + 1), name, icon, groupId, needApproval, slaHours, desc, type: '服务请求', enabled: true, count: ri(3, 40), fields: fields.map((f, j) => Object.assign({ key: 'f' + (j + 1) }, f)) }));
     db.audit = [{ at: now - 2 * HOUR, by: 'a1', action: '修改系统设置', detail: '初始化系统' }];
-    db.version = 4;
+    /* ---------- 工作日历（示例数据，请按国务院当年放假安排维护） ---------- */
+    db.settings.businessHours = { start: '09:00', end: '18:00', workdays: [1, 2, 3, 4, 5],
+      holidays: [['2027-01-01', '元旦'], ['2027-02-06', '春节'], ['2027-02-07', '春节'], ['2027-02-08', '春节'], ['2027-02-09', '春节'], ['2027-02-10', '春节'], ['2027-02-11', '春节'], ['2027-02-12', '春节'], ['2027-04-05', '清明节'], ['2027-05-01', '劳动节'], ['2027-05-02', '劳动节'], ['2027-05-03', '劳动节']].map(([date, name]) => ({ date, name })),
+      extraWorkdays: [['2027-02-20', '春节调休上班']].map(([date, name]) => ({ date, name })) };
+    db.slaPolicies.forEach(p => { p.calendar = p.priority === 'urgent' ? '24x7' : 'business'; });
+    /* ---------- 工单模板 ---------- */
+    db.ticketTemplates = [
+      { id: 'tpl1', name: '电脑故障报修', subject: '电脑故障：', description: '故障现象：\n出现时间：\n资产编号：\n是否影响办公：', type: '故障报修', priority: 'normal', groupId: 'g1', tags: ['硬件'] },
+      { id: 'tpl2', name: '账号解锁 / 密码重置', subject: '账号解锁：', description: '账号：\n系统：\n已核实身份方式：', type: '服务请求', priority: 'high', groupId: 'g3', tags: ['权限'] },
+      { id: 'tpl3', name: '网络故障', subject: '网络故障：', description: '位置（楼层 / 工位）：\n有线 / 无线：\n影响人数：', type: '故障报修', priority: 'high', groupId: 'g2', tags: [] },
+      { id: 'tpl4', name: '安全事件上报', subject: '安全事件：', description: '事件类型（钓鱼 / 病毒 / 泄露）：\n发现时间：\n已采取措施：', type: '故障报修', priority: 'urgent', groupId: 'g5', tags: ['安全事件'] }
+    ];
+    db.version = 5;
     return db;
   };
 })();

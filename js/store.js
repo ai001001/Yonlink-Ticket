@@ -9,7 +9,7 @@ const Store = (() => {
 
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-    if (!db || db.version !== 4) { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
+    if (!db || db.version !== 5) { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
     return db;
   }
   function save() {

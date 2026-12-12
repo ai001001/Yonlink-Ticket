@@ -52,6 +52,7 @@ function serve() {
   if (suite === 'core' || suite === 'all') { console.log('\n[核心功能测试]'); await require('./core.test')(ctxObj); }
   if (suite === 'ext' || suite === 'all') { console.log('\n[扩展功能测试]'); await require('./ext.test')(ctxObj); }
   if (suite === 'more' || suite === 'all') { console.log('\n[服务目录/附件/@提及/审计测试]'); await require('./more.test')(ctxObj); }
+  if (suite === 'plus' || suite === 'all') { console.log('\n[工作日历/父子工单/模板/导入/多语言测试]'); await require('./plus.test')(ctxObj); }
   if (suite === 'mobile' || suite === 'all') { console.log('\n[移动客户端测试]'); await require('./mobile.test')(Object.assign({ browser }, ctxObj)); }
   if (suite === 'itsm' || suite === 'all') { console.log('\n[ITSM 与界面测试]'); await require('./itsm.test')(Object.assign({ browser, ctx }, ctxObj)); }
 

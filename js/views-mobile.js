@@ -103,6 +103,7 @@ const Mobile = (() => {
         <a href="#/oncall">☎ 值班排班</a>
         <a id="me-theme">${dark ? '☀ 切换到浅色模式' : '☾ 切换到深色模式'}</a>
         <a id="me-pwd">🔒 修改密码</a>
+        <a id="me-lang" data-noi18n onclick="I18n.toggle()">🌐 ${I18n.lang === 'en' ? '切换到中文' : 'Switch to English'}</a>
         <a id="me-notify">🔔 系统通知：<span id="me-notify-state">${{ granted: '已开启', denied: '已拒绝（请在系统设置中开启）', default: '点击开启', unsupported: '当前浏览器不支持' }[perm]}</span></a>
         <a href="#/portal" target="_blank">↗ 打开员工自助门户</a>
       </div>

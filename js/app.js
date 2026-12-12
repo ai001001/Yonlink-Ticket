@@ -18,6 +18,7 @@ const App = (() => {
     { path: 'settings/sla', label: 'SLA 策略', ico: '⏱', need: 'settings', roles: ['admin', 'supervisor'] },
     { path: 'settings/triggers', label: '触发器', ico: '⚡', need: 'settings', roles: ['admin', 'supervisor'] },
     { path: 'settings/macros', label: '快捷回复', ico: '✎', need: 'settings' },
+    { path: 'settings/templates', label: '工单模板', ico: '❐', need: 'setTemplates', roles: ['admin', 'supervisor'] },
     { path: 'settings/fields', label: '工单字段', ico: '☰', need: 'settings', roles: ['admin'] },
     { path: 'settings/catalog', label: '服务目录', ico: '▦', need: 'setCatalog', roles: ['admin', 'supervisor'], badge: () => window.Catalog ? Catalog.myPending().length : 0 },
     { path: 'settings/audit', label: '审计日志', ico: '⌕', need: 'setAudit', roles: ['admin'] },
@@ -60,10 +61,11 @@ const App = (() => {
     document.getElementById('user-chip').onclick = e => {
       e.stopPropagation(); closeDrop();
       const d = document.createElement('div'); d.className = 'dropdown'; d.id = 'dropdown';
-      d.innerHTML = Object.entries(Store.AGENT_STATUS).map(([k, v]) => `<a data-st="${k}"><span class="status-dot" style="background:${v[1]}"></span> 设为${v[0]}</a>`).join('') + `<a id="btn-theme" style="border-top:1px solid var(--border)">${document.documentElement.dataset.theme === 'dark' ? '☀ 浅色模式' : '☾ 深色模式'}</a>` + '<a id="btn-chpwd">修改密码</a><a id="btn-logout">退出登录</a>';
+      d.innerHTML = Object.entries(Store.AGENT_STATUS).map(([k, v]) => `<a data-st="${k}"><span class="status-dot" style="background:${v[1]}"></span> 设为${v[0]}</a>`).join('') + `<a id="btn-theme" style="border-top:1px solid var(--border)">${document.documentElement.dataset.theme === 'dark' ? '☀ 浅色模式' : '☾ 深色模式'}</a>` + `<a id="btn-lang" data-noi18n>🌐 ${I18n.label()}</a>` + '<a id="btn-chpwd">修改密码</a><a id="btn-logout">退出登录</a>';
       e.currentTarget.appendChild(d);
       d.querySelectorAll('[data-st]').forEach(a => a.onclick = ev => { ev.stopPropagation(); me.status = a.dataset.st; Store.save(); closeDrop(); rebuild(); });
       d.querySelector('#btn-theme').onclick = ev => { ev.stopPropagation(); const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('yl-theme', t); } catch (er) {} closeDrop(); };
+      d.querySelector('#btn-lang').onclick = ev => { ev.stopPropagation(); I18n.toggle(); };
       d.querySelector('#btn-chpwd').onclick = ev => { ev.stopPropagation(); closeDrop(); V.changePwdModal(false); };
       d.querySelector('#btn-logout').onclick = () => { Store.logout(); location.hash = '#/login'; rebuild(); };
     };

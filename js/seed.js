@@ -6,7 +6,7 @@ const Seed = (() => {
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   const MIN = 60000, HOUR = 3600000, DAY = 86400000;
   // 初始密码只保存摘要，不在代码与页面中出现明文
-  const INIT_DIGEST = 'f3951c0950bdb32d64d2ed66e0df05e934e73b0c144d5d3ddf69725ab4ebc278';
+  const INIT_DIGEST = 'a0f8a17ce4112d787866528b4c2c6042024d983b99fb784357bb83427817034c';
 
   const TITLES = ['初级工程师', '中级工程师', '高级工程师', '副高级工程师', '资深工程师', '专家', '资深专家', '架构师', '资深架构师'];
 
@@ -200,5 +200,5 @@ const Seed = (() => {
       types, channels, tagPool, titles: TITLES, depts, levels: ['普通员工', '部门经理', '高管']
     };
   }
-  return { build, TITLES };
+  return { build, TITLES, get demoDigest() { return INIT_DIGEST; } };
 })();

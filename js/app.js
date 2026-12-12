@@ -18,6 +18,8 @@ const App = (() => {
     { path: 'settings/triggers', label: '触发器', ico: '⚡', need: 'settings', roles: ['admin', 'supervisor'] },
     { path: 'settings/macros', label: '快捷回复', ico: '✎', need: 'settings' },
     { path: 'settings/fields', label: '工单字段', ico: '☰', need: 'settings', roles: ['admin'] },
+    { path: 'settings/catalog', label: '服务目录', ico: '▦', need: 'setCatalog', roles: ['admin', 'supervisor'], badge: () => window.Catalog ? Catalog.myPending().length : 0 },
+    { path: 'settings/audit', label: '审计日志', ico: '⌕', need: 'setAudit', roles: ['admin'] },
     { path: 'settings/general', label: '系统设置', ico: '⚙', need: 'settings', roles: ['admin'] }
   ];
   const has = need => !need || typeof V[need] === 'function';

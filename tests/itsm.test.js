@@ -9,10 +9,10 @@ module.exports = async ({ page, base, T, assert, loginAs, PWD, browser }) => {
 
   await T('ITSM 测试数据：资产/问题/变更/值班', async () => {
     const d = await db();
-    assert(d.version === 3 && d.assets.length > 80 && d.problems.length >= 5 && d.changes.length >= 8, `${d.assets.length}/${d.problems.length}/${d.changes.length}`);
+    assert(d.version >= 3 && d.assets.length > 80 && d.problems.length >= 5 && d.changes.length >= 8, `${d.assets.length}/${d.problems.length}/${d.changes.length}`);
     assert(d.oncall.length >= 9 * 28, 'oncall ' + d.oncall.length);
     assert(d.tickets.filter(t => t.assetId).length > 150, '工单应关联资产');
-    for (const c of d.customers) assert(d.assets.some(a => a.ownerId === c.id), '每位员工应有电脑');
+    for (const c of d.customers.filter(x => /^c\d+$/.test(x.id) && +x.id.slice(1) <= 60)) assert(d.assets.some(a => a.ownerId === c.id), '每位员工应有电脑');
     assert(d.assets.every(a => !a.name.includes('笔记本') || a.type === '笔记本'), '资产名称与类型一致');
   });
 

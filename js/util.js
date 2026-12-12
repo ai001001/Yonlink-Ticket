@@ -114,12 +114,15 @@ U.sha256 = (function () {
   };
 })();
 U.hashPwd = (email, pwd) => U.hashFromDigest(email, U.sha256(pwd));
-U.hashFromDigest = (email, digest) => U.sha256('yonlink:' + String(email).toLowerCase() + ':' + digest);
+/* 加盐 + 迭代散列（500 轮），增加离线暴力破解成本 */
+U.HASH_ROUNDS = 500;
+U.hashFromDigest = (email, digest) => { const e = String(email).toLowerCase(); let h = U.sha256('yonlink:' + e + ':' + digest); for (let i = 0; i < U.HASH_ROUNDS; i++) h = U.sha256(h + ':' + e + ':' + i); return h; };
 /* 密码复杂度策略 */
-U.PWD_RULE = '至少 10 位，须同时包含大写字母、小写字母、数字和特殊字符，不能包含账号名，不能有 3 个及以上连续相同字符';
+U.PWD_RULE = '至少 12 位，须同时包含大写字母、小写字母、数字和特殊字符；不能包含账号名或常见弱口令词，不能有 3 个以上相同字符或 4 位以上连续字符（如 1234、abcd、qwer）';
+U.WEAK_WORDS = ['password', 'passw0rd', 'admin', 'yonlink', 'qwerty', 'asdf', 'zxcv', 'welcome', 'letmein', 'iloveyou', '123456', 'abc123', 'p@ssw0rd', 'root', 'test'];
 U.checkPwd = (pwd, email) => {
   pwd = pwd || '';
-  if (pwd.length < 10) return '密码长度至少 10 位';
+  if (pwd.length < 12) return '密码长度至少 12 位';
   if (pwd.length > 64) return '密码长度不能超过 64 位';
   if (!/[A-Z]/.test(pwd)) return '密码须包含大写字母';
   if (!/[a-z]/.test(pwd)) return '密码须包含小写字母';
@@ -127,9 +130,15 @@ U.checkPwd = (pwd, email) => {
   if (!/[^A-Za-z0-9]/.test(pwd)) return '密码须包含特殊字符';
   if (/\s/.test(pwd)) return '密码不能包含空格';
   if (/(.)\1\1/.test(pwd)) return '密码不能有 3 个及以上连续相同字符';
+  const low = pwd.toLowerCase();
+  const rows = ['abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  for (const r of rows) for (let i = 0; i + 4 <= r.length; i++) { const seq = r.slice(i, i + 4); if (low.includes(seq) || low.includes([...seq].reverse().join(''))) return '密码不能包含 4 位以上连续字符（如 ' + seq + '）'; }
+  const w = U.WEAK_WORDS.find(x => low.includes(x)); if (w) return '密码不能包含常见弱口令词「' + w + '」';
   const name = String(email || '').split('@')[0].toLowerCase();
-  if (name.length >= 3 && pwd.toLowerCase().includes(name)) return '密码不能包含账号名';
+  if (name.length >= 3 && low.includes(name)) return '密码不能包含账号名';
+  if (new Set(pwd).size < 8) return '密码中不同字符至少 8 个';
   return '';
 };
+U.pwdScore = pwd => { let s = 0; if (!pwd) return 0; s += Math.min(4, Math.floor(pwd.length / 4)); ['[A-Z]', '[a-z]', '[0-9]', '[^A-Za-z0-9]'].forEach(r => { if (new RegExp(r).test(pwd)) s++; }); return Math.min(8, s); };
 U.ymd = d => { d = new Date(d); return `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}-${U.pad(d.getDate())}`; };
 U.dtLocal = ts => { const d = new Date(ts); return `${U.ymd(d)}T${U.pad(d.getHours())}:${U.pad(d.getMinutes())}`; };

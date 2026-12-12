@@ -9,31 +9,45 @@ const Store = (() => {
 
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-    if (!db || db.version !== 3) { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
+    if (!db || db.version !== 4) { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
     return db;
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+    catch (e) { if (window.U) U.toast('浏览器存储空间不足，请删除部分附件或导出后重置数据', 'err'); return false; }
+  }
+  // 审计日志
+  function audit(action, detail, by) {
+    if (!db) return;
+    db.audit = db.audit || [];
+    db.audit.unshift({ at: Date.now(), by: by !== undefined ? by : ((me() || {}).id || ''), action, detail: detail || '' });
+    if (db.audit.length > 2000) db.audit.length = 2000;
+  }
   function reset() { db = Seed.build(); save(); localStorage.removeItem(SKEY); }
 
   // ---- 会话 ----
   // 登录：散列校验 + 连续失败锁定
   const FKEY = 'yonlink-ticket-fails';
   function fails() { try { return JSON.parse(localStorage.getItem(FKEY)) || {}; } catch (e) { return {}; } }
-  function login(email, pwd) {
+  function login(email, pwd, opts = {}) {
     email = String(email || '').trim().toLowerCase();
     const set = db.settings, max = Number(set.maxLoginFails) || 5, lockMs = (Number(set.lockMinutes) || 15) * 60000;
     const f = fails(), rec = f[email] || { n: 0, until: 0 };
     if (rec.until > Date.now()) return { error: `账号已锁定，请 ${Math.ceil((rec.until - Date.now()) / 60000)} 分钟后再试` };
     const a = db.agents.find(x => x.email.toLowerCase() === email);
-    if (!a || a.disabled || a.pwdHash !== U.hashPwd(email, pwd)) {
+    const hash = opts.digest ? U.hashFromDigest(email, opts.digest) : U.hashPwd(email, pwd);
+    if (!a || a.disabled || a.pwdHash !== hash) {
+      audit('登录失败', email + (opts.digest ? '（快捷登录）' : ''), a ? a.id : '');
       rec.n = (rec.until && rec.until <= Date.now() ? 0 : rec.n) + 1; rec.until = 0;
       if (rec.n >= max) { rec.until = Date.now() + lockMs; rec.n = 0; }
       f[email] = rec; localStorage.setItem(FKEY, JSON.stringify(f));
+      if (rec.until) audit('账号锁定', email, a ? a.id : '');
+      save();
       return { error: rec.until ? `连续 ${max} 次密码错误，账号已锁定 ${lockMs / 60000} 分钟` : `邮箱或密码错误，还可尝试 ${max - rec.n} 次` };
     }
     delete f[email]; localStorage.setItem(FKEY, JSON.stringify(f));
     localStorage.setItem(SKEY, a.id);
-    a.lastLoginAt = Date.now(); save();
+    a.lastLoginAt = Date.now(); audit('登录成功', opts.digest ? '测试账号快捷登录' : '密码登录', a.id); save();
     return { agent: a };
   }
   function setPassword(agentId, pwd) {
@@ -41,11 +55,11 @@ const Store = (() => {
     if (err) return err;
     const h = U.hashPwd(a.email, pwd);
     if (h === a.pwdHash) return '新密码不能与当前密码相同';
-    a.pwdHash = h; a.pwdChangedAt = Date.now(); a.mustChangePwd = false; save();
+    a.pwdHash = h; a.pwdChangedAt = Date.now(); a.mustChangePwd = false; audit('修改密码', a.email, a.id); save();
     return '';
   }
   function pwdExpired(a) { const d = Number(db.settings.pwdExpireDays) || 0; return a.mustChangePwd || (d > 0 && Date.now() - (a.pwdChangedAt || 0) > d * 86400000); }
-  function logout() { localStorage.removeItem(SKEY); }
+  function logout() { const u = me(); if (u) { audit('退出登录', '', u.id); save(); } localStorage.removeItem(SKEY); }
   function me() { const id = localStorage.getItem(SKEY); const a = id ? db.agents.find(x => x.id === id) : null; return a && !a.disabled ? a : null; }
 
   // ---- 查询 ----
@@ -204,7 +218,7 @@ const Store = (() => {
   }
 
   return {
-    load, save, reset, login, setPassword, pwdExpired, logout, me, agent, customer, group, ticket, messagesOf, filterTickets,
+    load, save, reset, audit, login, setPassword, pwdExpired, logout, me, agent, customer, group, ticket, messagesOf, filterTickets,
     createTicket, updateTicket, reply, customerReply, upsert, remove, notify, sys, mergeTickets,
     STATUS, PRIORITY, ROLE, AGENT_STATUS,
     get db() { return db; }

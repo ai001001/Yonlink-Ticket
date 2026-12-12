@@ -35,10 +35,11 @@ V.login = (el) => {
       <p class="muted mb16">请使用公司邮箱和密码登录</p>
       <form id="login-form" autocomplete="on">
         <div class="form-row"><label>邮箱</label><input name="email" id="login-email" placeholder="name@yonlink.com" autocomplete="username"></div>
-        <div class="form-row"><label>密码</label><input name="password" id="login-pwd" type="password" placeholder="请输入密码" autocomplete="current-password"></div>
+        <div class="form-row"><label>密码</label><input name="password" id="login-pwd" type="password" placeholder="请输入密码" autocomplete="current-password" spellcheck="false" autocapitalize="off"></div>
+        <div class="small muted mb8" id="login-hint" style="min-height:18px"></div>
         <button class="btn primary" style="width:100%;justify-content:center;padding:10px" id="login-btn">登 录</button>
       </form>
-      <div class="form-row mt16"><label>测试账号（选择后自动填入邮箱，密码请向管理员索取）</label>
+      <div class="form-row mt16"><label>${db.settings.demoQuickLogin !== false ? '测试账号（点击即可填充，无需输入或查看密码）' : '测试账号（选择后自动填入邮箱，密码请向管理员索取）'}</label>
         <select id="login-pick"><option value="">选择测试账号…</option>
         ${db.groups.map(g => `<optgroup label="${U.esc(g.name)}">${db.agents.filter(a => a.groups[0] === g.id && a.role !== 'admin').map(a => `<option value="${U.esc(a.email)}">${U.esc(a.name)} · ${U.esc(a.title || '')}${a.role === 'supervisor' ? '（组长）' : ''}</option>`).join('')}</optgroup>`).join('')}
         <optgroup label="系统管理">${db.agents.filter(a => a.role === 'admin').map(a => `<option value="${U.esc(a.email)}">${U.esc(a.name)} · ${U.esc(a.title || '')}</option>`).join('')}</optgroup>
@@ -46,14 +47,30 @@ V.login = (el) => {
       <p class="mt16 small"><a href="#/portal">→ 访问员工自助服务门户</a></p>
     </div>
   </div>`;
-  const pwd = document.getElementById('login-pwd');
-  document.getElementById('login-pick').onchange = e => { if (e.target.value) { document.getElementById('login-email').value = e.target.value; pwd.value = ''; pwd.focus(); } };
+  const pwd = document.getElementById('login-pwd'), hint = document.getElementById('login-hint');
+  let quick = false;
+  const quickOn = db.settings.demoQuickLogin !== false;
+  // 防窥探：密码框禁止复制/剪切/拖拽
+  ['copy', 'cut', 'dragstart'].forEach(ev => pwd.addEventListener(ev, e => e.preventDefault()));
+  pwd.addEventListener('input', () => { if (quick) { quick = false; hint.textContent = ''; } });
+  document.getElementById('login-email').addEventListener('input', () => { if (quick) { quick = false; pwd.value = ''; hint.textContent = ''; } });
+  document.getElementById('login-pick').onchange = e => {
+    if (!e.target.value) return;
+    document.getElementById('login-email').value = e.target.value;
+    if (quickOn) {
+      // 只填入随机占位符，真实密码不出现在页面、内存或网络中；登录时使用预置散列摘要校验
+      const r = new Uint32Array(4); crypto.getRandomValues(r);
+      pwd.value = Array.from(r, x => x.toString(36)).join('').slice(0, 16).padEnd(16, '*');
+      quick = true; hint.textContent = '🔒 已安全填充测试账号凭据（页面中不包含明文密码）';
+      document.getElementById('login-btn').focus();
+    } else { pwd.value = ''; pwd.focus(); }
+  };
   document.getElementById('login-form').onsubmit = e => {
     e.preventDefault(); const d = U.formData(e.target);
     if (!d.email || !d.password) return U.toast('请输入邮箱和密码', 'err');
-    const r = Store.login(d.email, d.password);
-    pwd.value = '';
-    if (r.error) return U.toast(r.error, 'err');
+    const r = quick && quickOn ? Store.login(d.email, null, { digest: Seed.demoDigest }) : Store.login(d.email, d.password);
+    pwd.value = ''; d.password = '';
+    if (r.error) { quick = false; hint.textContent = ''; return U.toast(r.error + (r.error.includes('错误') ? '（如该账号已修改过密码，请手动输入）' : ''), 'err'); }
     U.toast('登录成功', 'ok'); location.hash = '#/dashboard';
   };
 };
@@ -273,7 +290,7 @@ V.ticket = (el, q, id) => {
         ${msgs.map(m => {
           if (m.authorType === 'system') return `<div class="msg system"><div class="body"><div class="text">⚙ ${U.esc(m.body)} · ${U.fmt(m.createdAt)}</div></div></div>`;
           const name = m.authorType === 'agent' ? (Store.agent(m.authorId) || {}).name : (Store.customer(m.authorId) || {}).name;
-          return `<div class="msg ${m.internal ? 'internal' : ''}">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> ${m.authorType === 'agent' ? '<span class="tag">工程师</span>' : '<span class="tag">员工</span>'} ${m.internal ? '<span class="tag note-tag">内部备注</span>' : ''} · ${U.fmt(m.createdAt)}</div><div class="text">${U.esc(m.body)}</div></div></div>`;
+          return `<div class="msg ${m.internal ? 'internal' : ''}">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> ${m.authorType === 'agent' ? '<span class="tag">工程师</span>' : '<span class="tag">员工</span>'} ${m.internal ? '<span class="tag note-tag">内部备注</span>' : ''} · ${U.fmt(m.createdAt)}</div><div class="text">${window.Mention ? Mention.highlight(U.esc(m.body)) : U.esc(m.body)}</div>${window.Attach ? Attach.render(m.attachments) : ''}</div></div>`;
         }).join('')}
       </div>
       ${t.rating ? `<div class="card-b" style="border-top:1px solid var(--border)"><b>员工评价：</b><span class="stars">${'★'.repeat(t.rating.score)}${'☆'.repeat(5 - t.rating.score)}</span> ${U.esc(t.rating.comment || '')}</div>` : ''}
@@ -281,10 +298,11 @@ V.ticket = (el, q, id) => {
       <div class="composer">
         <div class="tabs"><a class="${mode === 'public' ? 'active' : ''}" data-mode="public">回复员工</a><a class="${mode === 'internal' ? 'active note' : ''}" data-mode="internal">内部备注</a>
           <span style="margin-left:auto"></span>${db.macros && db.macros.length ? `<select id="macro-sel" style="padding:4px 8px">${U.opts(db.macros.map(m => ({ value: m.id, label: m.name })), '', '使用快捷回复…')}</select>` : ''}
+          ${window.Mention ? Mention.select() : ''}
           ${window.KB ? '<button class="btn sm" id="btn-kb-insert">插入知识库</button>' : ''}</div>
         <textarea id="reply-body" class="${mode === 'internal' ? 'note' : ''}" rows="4" placeholder="${mode === 'internal' ? '内部备注仅工程师可见…' : '输入回复内容，员工将收到通知…'}"></textarea>
         <div class="flex mt8"><span class="muted small">提交后状态：</span><select id="reply-status" style="padding:4px 8px">${U.opts([{ value: '', label: '保持不变' }, { value: 'open', label: '处理中' }, { value: 'pending', label: '待回复' }, { value: 'solved', label: '已解决' }], '')}</select>
-          <span style="margin-left:auto"></span><button class="btn sm" id="btn-sim-cust" title="模拟员工回复，便于测试">模拟员工回复</button><button class="btn primary" id="btn-send">${mode === 'internal' ? '添加备注' : '发送回复'}</button></div>
+          ${window.Attach ? Attach.input('reply-files') : ''}<span style="margin-left:auto"></span><button class="btn sm" id="btn-sim-cust" title="模拟员工回复，便于测试">模拟员工回复</button><button class="btn primary" id="btn-send">${mode === 'internal' ? '添加备注' : '发送回复'}</button></div>
       </div>`}
     </div>
     <div>
@@ -321,10 +339,17 @@ V.ticket = (el, q, id) => {
   const ro = el.querySelector('#btn-reopen'); if (ro) ro.onclick = () => { Store.updateTicket(t.id, { status: 'open' }); U.toast('工单已重新打开', 'ok'); rerender(); };
   const del = el.querySelector('#btn-del'); if (del) del.onclick = () => U.confirm(`确定删除工单 #${t.id}？`, () => { t.deleted = true; Store.save(); U.toast('已删除', 'ok'); App.refreshNav(); location.hash = '#/tickets'; });
   const send = el.querySelector('#btn-send');
-  if (send) send.onclick = () => {
+  const getFiles = window.Attach ? Attach.bind(el, 'reply-files') : () => Promise.resolve([]);
+  const ms2 = el.querySelector('#mention-sel');
+  if (ms2) ms2.onchange = () => { if (!ms2.value) return; const ta = el.querySelector('#reply-body'); ta.value += (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + '@' + ms2.value + ' '; ms2.value = ''; ta.focus(); };
+  if (send) send.onclick = async () => {
     const body = el.querySelector('#reply-body').value.trim();
-    if (!body) return U.toast('请输入内容', 'err');
-    Store.reply(t.id, body, { internal: mode === 'internal', status: el.querySelector('#reply-status').value });
+    let files; try { files = await getFiles(); } catch (err) { return U.toast(err.message, 'err'); }
+    if (!body && !files.length) return U.toast('请输入内容', 'err');
+    Store.reply(t.id, body || '（附件）', { internal: mode === 'internal', status: el.querySelector('#reply-status').value });
+    if (files.length) { const ms = Store.messagesOf(t.id).filter(m => m.authorType === 'agent'); ms[ms.length - 1].attachments = files; }
+    if (window.Mention) Mention.notify(t, body, mode === 'internal');
+    if (!Store.save()) return;
     U.toast(mode === 'internal' ? '备注已添加' : '回复已发送', 'ok'); App.refreshNav(); rerender();
   };
   const sim = el.querySelector('#btn-sim-cust');
@@ -456,7 +481,8 @@ V.team = (el, q = {}) => {
         if (!d.groups.length) return U.toast('请至少选择一个技能组', 'err');
         if (a.id === me.id && d.role !== 'admin') return U.toast('不能取消自己的管理员角色', 'err');
         Object.assign(a, d);
-        if (pwd) { a.pwdHash = U.hashPwd(a.email, pwd); a.pwdChangedAt = Date.now(); a.mustChangePwd = true; }
+        if (pwd) { a.pwdHash = U.hashPwd(a.email, pwd); a.pwdChangedAt = Date.now(); a.mustChangePwd = true; Store.audit(a.id ? '重置工程师密码' : '设置初始密码', d.email); }
+        Store.audit(a.id ? '编辑工程师' : '新建工程师', `${d.name} ${d.email} ${d.title} ${d.role}${d.disabled ? ' 已停用' : ''}`);
         Store.upsert('agents', a, 'a'); close(); U.toast('工程师已保存', 'ok'); V.team(el, q);
       };
     }

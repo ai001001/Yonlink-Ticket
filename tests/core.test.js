@@ -20,6 +20,7 @@ module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
     const raw = await page.evaluate(() => localStorage.getItem('yonlink-ticket-db'));
     const d = JSON.parse(raw);
     assert(!raw.includes(PWD) && d.agents.every(a => !('password' in a) && /^[0-9a-f]{64}$/.test(a.pwdHash)));
+    assert(await page.evaluate(() => U.HASH_ROUNDS >= 500), '迭代散列');
     assert(new Set(d.agents.map(a => a.pwdHash)).size === d.agents.length, '相同密码不同账号散列应不同');
   });
 
@@ -30,9 +31,15 @@ module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
     assert(d.customers.every(c => c.dept && !('company' in c)), '员工应只有部门，无公司');
   });
 
-  await T('测试账号下拉只填入邮箱', async () => {
+  await T('测试账号点击填充：只填随机占位符，不含明文密码', async () => {
     await page.selectOption('#login-pick', 'chensiyuan@yonlink.com');
-    assert((await page.inputValue('#login-email')) === 'chensiyuan@yonlink.com' && (await page.inputValue('#login-pwd')) === '');
+    const v = await page.inputValue('#login-pwd');
+    assert((await page.inputValue('#login-email')) === 'chensiyuan@yonlink.com' && v.length === 16 && v !== PWD, '占位符: ' + v);
+    assert((await text('#login-hint')).includes('安全填充'));
+    const html = await page.content(); assert(!html.includes(PWD));
+    await page.selectOption('#login-pick', 'zhouting@yonlink.com');
+    assert((await page.inputValue('#login-pwd')) !== v, '每次占位符随机');
+    await page.fill('#login-email', ''); assert((await page.inputValue('#login-pwd')) === '', '修改邮箱后清空占位');
   });
 
   await T('错误密码登录失败并提示剩余次数', async () => {
@@ -46,6 +53,19 @@ module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
     await page.fill('#login-email', 'luochen@yonlink.com'); await page.fill('#login-pwd', PWD); await page.click('#login-btn'); await page.waitForTimeout(100);
     assert((await page.locator('.toast.err').last().innerText()).includes('锁定'));
     assert(!(await page.$('.layout')));
+  });
+
+  await T('点击填充后可直接登录，并写入审计日志', async () => {
+    await page.selectOption('#login-pick', 'zhouting@yonlink.com'); await page.click('#login-btn');
+    await page.waitForSelector('#kpi-mine');
+    assert((await text('.page-head h2')).includes('周婷'));
+    const d = await db(); assert(d.audit.some(a => a.action === '登录成功' && a.by === 'a10' && a.detail.includes('快捷')));
+    await page.click('#user-chip'); await page.click('#btn-logout'); await page.waitForSelector('#login-form');
+  });
+
+  await T('手动修改占位密码后按输入的密码校验', async () => {
+    await page.selectOption('#login-pick', 'zhouting@yonlink.com'); await page.fill('#login-pwd', 'Wrong#Pwd9x7');
+    await page.click('#login-btn'); await page.waitForSelector('.toast.err'); assert(!(await page.$('.layout')));
   });
 
   await T('管理员登录进入工作台', async () => {
@@ -215,11 +235,11 @@ module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
     await page.fill('#ag-name', '测试客服'); await page.fill('#ag-email', 'qa@yonlink.com');
     await page.selectOption('#ag-title', '副高级工程师');
     await page.locator('.modal .grp').first().check();
-    for (const weak of ['qa123', 'abcdefghij1A', 'Abcdefgh12', 'Qa@aaa12345', 'Qa@Test 2026']) {
+    for (const weak of ['qa123', 'Qa@Lm7v!K2', 'Abcd@1234xyZ', 'Qa@aaa1x2y3Z', 'Qa@Lm7v K92x', 'Password@123x', 'Qa@Yonlink9x!', 'Qa@1a1a1a1a!']) {
       await page.fill('#ag-pwd', weak); await page.click('.modal [data-ok]'); await page.waitForTimeout(60);
       assert(await page.$('.modal'), '弱密码不应保存：' + weak);
     }
-    await page.fill('#ag-pwd', 'Qa#Test2026x'); await page.click('.modal [data-ok]');
+    await page.fill('#ag-pwd', 'Qa#Lm7v!Kp92'); await page.click('.modal [data-ok]');
     await page.waitForSelector('.toast.ok');
     assert((await page.locator('#agent-table').innerText()).includes('qa@yonlink.com'));
   });
@@ -232,10 +252,10 @@ module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
   });
 
   await T('新账号首次登录强制修改密码', async () => {
-    await loginAs('qa@yonlink.com', 'Qa#Test2026x');
+    await loginAs('qa@yonlink.com', 'Qa#Lm7v!Kp92');
     await page.waitForSelector('#pwd-form');
     await page.mouse.click(5, 5); await page.waitForTimeout(80); assert(await page.$('#pwd-form'), '强制改密弹窗不可关闭');
-    await page.fill('#pwd-old', 'Qa#Test2026x'); await page.fill('#pwd-new', 'short'); await page.fill('#pwd-new2', 'short'); await page.click('#pwd-save');
+    await page.fill('#pwd-old', 'Qa#Lm7v!Kp92'); await page.fill('#pwd-new', 'short'); await page.fill('#pwd-new2', 'short'); await page.click('#pwd-save');
     await page.waitForSelector('.toast.err');
     await page.fill('#pwd-new', 'Nq@Secure2027'); await page.fill('#pwd-new2', 'Nq@Secure2027'); await page.click('#pwd-save');
     await page.waitForSelector('.toast.ok'); assert(!(await page.$('#pwd-form')));
@@ -247,7 +267,7 @@ module.exports = async ({ page, base, T, assert, PWD, loginAs }) => {
     await loginAs('qa@yonlink.com', 'Nq@Secure2027');
     assert(!(await page.$('#pwd-form')));
     await page.click('#user-chip'); await page.click('#btn-logout');
-    await page.fill('#login-email', 'qa@yonlink.com'); await page.fill('#login-pwd', 'Qa#Test2026x'); await page.click('#login-btn');
+    await page.fill('#login-email', 'qa@yonlink.com'); await page.fill('#login-pwd', 'Qa#Lm7v!Kp92'); await page.click('#login-btn');
     await page.waitForSelector('.toast.err');
   });
 

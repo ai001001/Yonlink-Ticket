@@ -116,7 +116,7 @@ V.kbEdit = (el, a) => {
 
 /* ================= 设置 ================= */
 V.settings = (el, q, sub) => {
-  const map = { sla: V.setSLA, triggers: V.setTriggers, macros: V.setMacros, fields: V.setFields, general: V.setGeneral };
+  const map = { sla: V.setSLA, triggers: V.setTriggers, macros: V.setMacros, fields: V.setFields, general: V.setGeneral, audit: V.setAudit, catalog: V.setCatalog };
   (map[sub] || V.setGeneral)(el, q);
 };
 V.setSLA = el => {
@@ -135,7 +135,7 @@ V.setSLA = el => {
       if (!(fr > 0 && rs > 0) || fr > rs) return U.toast(`「${p.name}」时效无效：需大于 0 且响应时效不大于解决时效`, 'err');
       Object.assign(p, { name: tr.querySelector('[data-k=name]').value, firstResponse: fr, resolve: rs, enabled: tr.querySelector('[data-k=enabled]').checked });
     }
-    Store.save(); U.toast('SLA 策略已保存', 'ok'); V.setSLA(el);
+    Store.audit('修改 SLA 策略'); Store.save(); U.toast('SLA 策略已保存', 'ok'); V.setSLA(el);
   };
 };
 V.setTriggers = el => {
@@ -150,7 +150,7 @@ V.setTriggers = el => {
     </tbody></table></div>`;
   function label(field, v) { const f = A.FIELDS[field]; if (!f.options) return v; const o = f.options().find(x => (x.value || x) === v); return o ? (o.label || o) : v; }
   function alabel(a) { const o = A.ACTIONS[a.type].options; if (!o) return a.value; const x = o().find(y => (y.value || y) === a.value); return x ? (x.label || x) : a.value; }
-  el.querySelectorAll('.trg-toggle').forEach(c => c.onchange = () => { const r = db.triggers.find(x => x.id === c.closest('tr').dataset.id); r.enabled = c.checked; Store.save(); U.toast(r.enabled ? '已启用' : '已停用', 'ok'); });
+  el.querySelectorAll('.trg-toggle').forEach(c => c.onchange = () => { const r = db.triggers.find(x => x.id === c.closest('tr').dataset.id); r.enabled = c.checked; Store.audit(r.enabled ? '启用触发器' : '停用触发器', r.name); Store.save(); U.toast(r.enabled ? '已启用' : '已停用', 'ok'); });
   el.querySelectorAll('.trg-del').forEach(b => b.onclick = () => U.confirm('确定删除该触发器？', () => { Store.remove('triggers', b.closest('tr').dataset.id); V.setTriggers(el); }));
   el.querySelectorAll('.trg-edit').forEach(b => b.onclick = () => edit(db.triggers.find(x => x.id === b.closest('tr').dataset.id)));
   el.querySelector('#trg-new').onclick = () => edit();
@@ -180,7 +180,7 @@ V.setTriggers = el => {
           if (!name) return U.toast('请填写名称', 'err');
           if (!conditions.length || conditions.some(c => !c.value)) return U.toast('请至少设置一个完整条件', 'err');
           if (!actions.length) return U.toast('请至少设置一个动作', 'err');
-          Store.upsert('triggers', Object.assign(r, { name, event: m.querySelector('#trg-event').value, conditions, actions }), 'r');
+          Store.audit(r.id ? '编辑触发器' : '新建触发器', name); Store.upsert('triggers', Object.assign(r, { name, event: m.querySelector('#trg-event').value, conditions, actions }), 'r');
           close(); U.toast('触发器已保存', 'ok'); V.setTriggers(el);
         };
       } });
@@ -243,6 +243,9 @@ V.setGeneral = el => {
       <div class="form-row"><label>公司名称</label><input name="companyName" value="${U.esc(s.companyName)}"></div>
       <div class="form-row"><label>员工门户标题</label><input name="portalTitle" id="gen-portal-title" value="${U.esc(s.portalTitle)}"></div>
       <div class="form-row"><label>已解决工单自动关闭（天，0 为不自动关闭）</label><input name="autoCloseDays" type="number" min="0" value="${s.autoCloseDays}"></div>
+      <div class="form-row"><label>登录页测试账号点击填充（演示环境使用；生产环境请关闭）</label><label class="switch"><input type="checkbox" name="demoQuickLogin" id="gen-quick" ${s.demoQuickLogin !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="form-grid"><div class="form-row"><label>密码有效期（天）</label><input name="pwdExpireDays" type="number" min="0" value="${s.pwdExpireDays || 90}"></div>
+      <div class="form-row"><label>连续失败锁定次数</label><input name="maxLoginFails" type="number" min="3" max="10" value="${s.maxLoginFails || 5}"></div></div>
       <div class="form-row"><label>工单解决后邀请员工评价满意度</label><label class="switch"><input type="checkbox" name="csatEnabled" ${s.csatEnabled ? 'checked' : ''}><span></span></label></div>
       <button class="btn primary" id="gen-save">保存设置</button></form></div></div>
     <div class="card"><div class="card-h"><h3>数据管理</h3></div><div class="card-b flex wrap">
@@ -250,17 +253,17 @@ V.setGeneral = el => {
       <label class="btn">导入数据<input type="file" id="data-import" accept=".json" hidden></label>
       <button class="btn danger" id="data-reset">重置为演示数据</button>
       <span class="muted small">演示版数据保存在当前浏览器的 localStorage 中</span></div></div>`;
-  el.querySelector('#gen-form').onsubmit = e => { e.preventDefault(); const d = U.formData(e.target); d.autoCloseDays = Math.max(0, Number(d.autoCloseDays) || 0); Object.assign(s, d); Store.save(); U.toast('设置已保存', 'ok'); };
-  el.querySelector('#data-export').onclick = () => U.saveBlob(`yonlink-ticket-backup-${U.fmt(Date.now(), false)}.json`, new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' }));
-  el.querySelector('#data-import').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const d = JSON.parse(txt); if (!d.tickets || !d.agents) throw new Error('格式不正确'); localStorage.setItem('yonlink-ticket-db', txt); Store.load(); U.toast('导入成功', 'ok'); App.rebuild(); } catch (err) { U.toast('导入失败：' + err.message, 'err'); } }); };
-  el.querySelector('#data-reset').onclick = () => U.confirm('将清除所有改动并恢复演示数据，确定继续？', () => { Store.reset(); U.toast('已重置', 'ok'); App.rebuild(); });
+  el.querySelector('#gen-form').onsubmit = e => { e.preventDefault(); const d = U.formData(e.target); d.autoCloseDays = Math.max(0, Number(d.autoCloseDays) || 0); d.pwdExpireDays = Math.max(0, Number(d.pwdExpireDays) || 0); d.maxLoginFails = Math.min(10, Math.max(3, Number(d.maxLoginFails) || 5)); const before = JSON.stringify(s); Object.assign(s, d); Store.audit('修改系统设置', Object.keys(d).filter(k => JSON.parse(before)[k] !== s[k]).join('、') || '无变化'); Store.save(); U.toast('设置已保存', 'ok'); };
+  el.querySelector('#data-export').onclick = () => { Store.audit('导出全部数据'); Store.save(); U.saveBlob(`yonlink-ticket-backup-${U.fmt(Date.now(), false)}.json`, new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' })); };
+  el.querySelector('#data-import').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const d = JSON.parse(txt); if (!d.tickets || !d.agents) throw new Error('格式不正确'); localStorage.setItem('yonlink-ticket-db', txt); Store.load(); Store.audit('导入数据', f.name); Store.save(); U.toast('导入成功', 'ok'); App.rebuild(); } catch (err) { U.toast('导入失败：' + err.message, 'err'); } }); };
+  el.querySelector('#data-reset').onclick = () => U.confirm('将清除所有改动并恢复演示数据，确定继续？', () => { Store.reset(); Store.audit('重置演示数据', '', ''); U.toast('已重置', 'ok'); App.rebuild(); });
 };
 
 /* ================= 员工自助门户 ================= */
 V.portal = (parts, q) => {
   const db = Store.db, s = db.settings, app = document.getElementById('app');
   const [p0, p1] = parts;
-  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:var(--card);border-bottom:1px solid var(--border)"><div class="portal flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
+  const shell = inner => `<div style="min-height:100vh;background:var(--bg)"><div style="background:var(--card);border-bottom:1px solid var(--border)"><div class="portal flex" style="padding:14px 20px"><div class="brand" style="color:var(--text);padding:0;border:0"><div class="logo" style="color:#fff">Y</div>${U.esc(s.portalTitle)}</div><span style="flex:1"></span><a href="#/portal">首页</a><a href="#/portal/kb">帮助中心</a><a href="#/portal/catalog">服务目录</a><a href="#/portal/new">提交工单</a><a href="#/portal/my">我的工单</a><a href="#/login" class="muted small">工程师登录</a></div></div>${inner}<div class="muted small" style="text-align:center;padding:30px">© ${new Date().getFullYear()} ${U.esc(s.companyName)} · Powered by Yonlink-Ticket</div></div>`;
   const pub = db.articles.filter(a => a.published);
   document.querySelector('#app').innerHTML = '';
   const portalEmail = () => sessionStorage.getItem('yl-portal-email') || '';
@@ -268,6 +271,7 @@ V.portal = (parts, q) => {
   if (!p0) {
     app.innerHTML = shell(`<div class="portal-head"><h1>您好，有什么可以帮您？</h1><p style="opacity:.85">搜索帮助文章，或提交工单联系我们的工程师团队</p><form id="pt-search"><input name="q" placeholder="输入问题关键词，如：白屏、发票…" id="pt-q"></form></div>
       <div class="portal"><div class="grid g3 mb16">
+        <a class="card kpi" href="#/portal/catalog" style="color:inherit"><div class="value" style="font-size:22px">▦ 服务目录</div><div class="sub">申请电脑、软件、VPN、权限等标准服务</div></a>
         <a class="card kpi" href="#/portal/new" style="color:inherit"><div class="value" style="font-size:22px">📝 提交工单</div><div class="sub">描述您的问题，我们会尽快回复</div></a>
         <a class="card kpi" href="#/portal/my" style="color:inherit"><div class="value" style="font-size:22px">🔎 查询工单</div><div class="sub">查看处理进度、补充信息、评价服务</div></a>
         <a class="card kpi" href="#/portal/kb" style="color:inherit"><div class="value" style="font-size:22px">📚 帮助中心</div><div class="sub">${pub.length} 篇常见问题与使用指南</div></a></div>
@@ -275,6 +279,7 @@ V.portal = (parts, q) => {
     app.querySelector('#pt-search').onsubmit = e => { e.preventDefault(); location.hash = '#/portal/kb?q=' + encodeURIComponent(e.target.q.value); };
     return;
   }
+  if (p0 === 'catalog' && window.Catalog) { Catalog.portal(app, shell, p1, portalEmail()); return; }
   if (p0 === 'kb') {
     if (p1) {
       const a = pub.find(x => x.id === p1);
@@ -338,12 +343,13 @@ V.portal = (parts, q) => {
     app.innerHTML = shell(`<div class="portal"><a href="#/portal/my">← 我的工单</a>
       <div class="flex mt16 mb16"><h2>#${t.id} ${U.esc(t.subject)}</h2><span class="st st-${t.status}" id="pt-status">${Store.STATUS[t.status]}</span></div>
       <div class="card mb16"><div class="timeline">${msgs.map(m => { const isAgent = m.authorType === 'agent'; const name = isAgent ? '工程师 ' + (Store.agent(m.authorId) || {}).name : c.name;
-        return `<div class="msg">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> · ${U.fmt(m.createdAt)}</div><div class="text">${U.esc(m.body)}</div></div></div>`; }).join('')}</div>
-      ${t.status !== 'closed' ? `<div class="composer"><textarea id="pt-reply" rows="3" placeholder="补充信息或回复工程师…"></textarea><div class="flex mt8"><span style="flex:1"></span>${t.status === 'solved' ? '<button class="btn" id="pt-confirm">确认已解决并关闭</button>' : ''}<button class="btn primary" id="pt-send">发送</button></div></div>` : ''}</div>
+        return `<div class="msg">${U.avatar(name)}<div class="body"><div class="meta"><b>${U.esc(name)}</b> · ${U.fmt(m.createdAt)}</div><div class="text">${U.esc(m.body)}</div>${window.Attach ? Attach.render(m.attachments) : ''}</div></div>`; }).join('')}</div>
+      ${t.status !== 'closed' ? `<div class="composer"><textarea id="pt-reply" rows="3" placeholder="补充信息或回复工程师…"></textarea><div class="flex mt8">${window.Attach ? Attach.input('pt-files') : ''}<span style="flex:1"></span>${t.status === 'solved' ? '<button class="btn" id="pt-confirm">确认已解决并关闭</button>' : ''}<button class="btn primary" id="pt-send">发送</button></div></div>` : ''}</div>
       ${canRate ? `<div class="card" id="pt-rate-card"><div class="card-h"><h3>请为本次服务评分</h3></div><div class="card-b"><div id="pt-stars" style="font-size:30px;cursor:pointer;color:#f5a623">${[1, 2, 3, 4, 5].map(i => `<span data-s="${i}">☆</span>`).join('')}</div><textarea id="pt-rate-comment" rows="2" placeholder="说说您的感受（选填）" class="mt8"></textarea><button class="btn primary mt8" id="pt-rate">提交评价</button></div></div>` : ''}
       ${t.rating ? `<div class="card"><div class="card-b">您的评价：<span class="stars">${'★'.repeat(t.rating.score)}${'☆'.repeat(5 - t.rating.score)}</span> ${U.esc(t.rating.comment || '')}</div></div>` : ''}</div>`);
     const send = app.querySelector('#pt-send');
-    if (send) send.onclick = () => { const v = app.querySelector('#pt-reply').value.trim(); if (!v) return U.toast('请输入内容', 'err'); Store.customerReply(t.id, v); U.toast('已发送', 'ok'); App.render(); };
+    const ptFiles = window.Attach ? Attach.bind(app, 'pt-files') : () => Promise.resolve([]);
+    if (send) send.onclick = async () => { const v = app.querySelector('#pt-reply').value.trim(); let files; try { files = await ptFiles(); } catch (err) { return U.toast(err.message, 'err'); } if (!v && !files.length) return U.toast('请输入内容', 'err'); Store.customerReply(t.id, v || '（附件）'); if (files.length) { const ms = Store.messagesOf(t.id).filter(m => m.authorType === 'customer'); ms[ms.length - 1].attachments = files; Store.save(); } U.toast('已发送', 'ok'); App.render(); };
     const cf = app.querySelector('#pt-confirm');
     if (cf) cf.onclick = () => { Store.updateTicket(t.id, { status: 'closed' }, { by: '员工 ' + c.name, noAuto: true }); U.toast('工单已关闭，感谢您的反馈', 'ok'); App.render(); };
     if (canRate) {

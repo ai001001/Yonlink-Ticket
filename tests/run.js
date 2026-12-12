@@ -51,6 +51,7 @@ function serve() {
 
   if (suite === 'core' || suite === 'all') { console.log('\n[核心功能测试]'); await require('./core.test')(ctxObj); }
   if (suite === 'ext' || suite === 'all') { console.log('\n[扩展功能测试]'); await require('./ext.test')(ctxObj); }
+  if (suite === 'more' || suite === 'all') { console.log('\n[服务目录/附件/@提及/审计测试]'); await require('./more.test')(ctxObj); }
   if (suite === 'itsm' || suite === 'all') { console.log('\n[ITSM 与界面测试]'); await require('./itsm.test')(Object.assign({ browser, ctx }, ctxObj)); }
 
   await T('全程无 JS 运行时错误', async () => assert(errors.length === 0, errors.join(' | ')));

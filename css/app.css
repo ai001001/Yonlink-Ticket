@@ -235,3 +235,9 @@ table.tbl{width:100%;border-collapse:collapse}
   #ticket-table .subject{max-width:58vw;white-space:normal}
   #ticket-table td{white-space:normal}
 }
+
+.attach-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.attach-img img{max-width:160px;max-height:110px;border-radius:6px;border:1px solid var(--border);display:block}
+.attach-file{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--th)}
+.mention{color:var(--primary);background:var(--primary-l);border-radius:3px;padding:0 3px}
+.audit-warn{background:rgba(217,56,56,.12)!important;color:var(--red)!important}

@@ -97,7 +97,21 @@
     }
     // 值班分配触发器示例
     db.triggers.push({ id: 'r7', name: '监控告警工单分配给今日值班工程师', enabled: true, event: 'create', conditions: [{ field: 'channel', op: 'is', value: '监控告警' }], actions: [{ type: 'assign_oncall', value: '' }], runs: 6 });
-    db.version = 3;
+    /* ---------- 服务目录 ---------- */
+    const F = (label, type = 'text', options = [], required = true) => ({ label, type, options, required });
+    const cat = [
+      ['新员工电脑申请', '💻', 'g1', true, 48, '为新入职员工申请办公电脑与基础软件', [F('入职人员姓名'), F('入职日期', 'date'), F('电脑类型', 'select', ['标准笔记本', '高性能笔记本', '台式机']), F('特殊软件需求', 'textarea', [], false)]],
+      ['软件安装申请', '🧩', 'g1', false, 8, '安装公司正版授权软件', [F('软件名称'), F('版本', 'text', [], false), F('用途说明', 'textarea')]],
+      ['VPN 远程访问开通', '🔐', 'g2', true, 24, '开通外网访问公司内网的 VPN 权限', [F('使用期限', 'select', ['1 个月', '3 个月', '长期']), F('访问的系统', 'textarea')]],
+      ['邮箱容量扩容', '📮', 'g3', false, 8, '个人邮箱空间不足时申请扩容', [F('目标容量', 'select', ['10GB', '20GB', '50GB'])]],
+      ['密码重置', '🔑', 'g3', false, 1, '域账号、邮箱或业务系统密码重置', [F('系统', 'select', ['域账号', '邮箱', 'OA 系统', 'ERP 系统', 'VPN'])]],
+      ['数据库访问权限', '🗄', 'g6', true, 24, '申请数据库只读或读写权限', [F('数据库', 'select', ['ERP 生产库', 'OA 业务库', '数据仓库']), F('权限类型', 'select', ['只读', '读写']), F('申请原因', 'textarea')]],
+      ['虚拟机申请', '🖥', 'g9', true, 24, '申请测试或业务虚拟机', [F('CPU/内存', 'select', ['2C/4G', '4C/8G', '8C/16G', '16C/32G']), F('磁盘（GB）'), F('操作系统', 'select', ['CentOS 7', 'Ubuntu 22.04', 'Windows Server 2022']), F('使用期限', 'select', ['1 个月', '3 个月', '长期'])]],
+      ['会议保障支持', '🎤', 'g1', false, 4, '重要会议的投屏、音视频设备现场保障', [F('会议时间', 'date'), F('会议室'), F('参会人数', 'text', [], false)]]
+    ];
+    db.catalog = cat.map(([name, icon, groupId, needApproval, slaHours, desc, fields], i) => ({ id: 'cat' + (i + 1), name, icon, groupId, needApproval, slaHours, desc, type: '服务请求', enabled: true, count: ri(3, 40), fields: fields.map((f, j) => Object.assign({ key: 'f' + (j + 1) }, f)) }));
+    db.audit = [{ at: now - 2 * HOUR, by: 'a1', action: '修改系统设置', detail: '初始化系统' }];
+    db.version = 4;
     return db;
   };
 })();

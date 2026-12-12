@@ -100,7 +100,7 @@ const ITSM = (() => {
         const ap = c.approvers.find(a => a.agentId === u.id && a.decision === 'pending'); if (!ap) return '你不是该变更的待审批人';
         if (act === 'reject' && !comment) return '驳回时请填写意见';
         ap.decision = act === 'approve' ? 'approved' : 'rejected'; ap.comment = comment || ''; ap.at = Date.now();
-        log(c, `${act === 'approve' ? '审批通过' : '审批驳回'}${comment ? '：' + comment : ''}`);
+        log(c, `${act === 'approve' ? '审批通过' : '审批驳回'}${comment ? '：' + comment : ''}`); Store.audit(act === 'approve' ? '批准变更' : '驳回变更', c.id + ' ' + c.title);
         if (act === 'reject') { c.status = 'rejected'; Store.notify(c.requesterId, `变更 ${c.id} 被驳回`); }
         else if (c.approvers.every(a => a.decision === 'approved')) { c.status = 'approved'; log(c, '全部审批人已同意，变更已批准'); Store.notify(c.requesterId, `变更 ${c.id} 已批准，可按计划实施`); }
         break;
